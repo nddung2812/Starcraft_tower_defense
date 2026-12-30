@@ -41,6 +41,7 @@ Opened this way there is no score API, so the leaderboard is per-browser (localS
 | `src/story.js` | Optional layer. The evacuation frame: one Ember Control radio line a round, a convoy for every round held, the result line and share text. Never touches combat or score. |
 | `src/atmosphere.js` | Optional layer. Sky dome, far ridges, the weather particles and the time-of-day palette (lights, sun position, haze) that turns every three rounds, multiplied by the environment's own colours. |
 | `src/touch.js` | Optional layer. Two-finger pinch zoom and twist rotate. (Tap-to-order is `touchOrder()` in `main.js`.) |
+| `src/fullscreen.js` | Optional layer. Full screen for the whole page: anything marked `data-fullscreen` (the toolbar button, the start screen's link) and Shift+V. Esc back to the normal view is the browser's own; in full screen the page never gets that key, so the layer does not cancel a placement when full screen ends. The buttons are `hidden` until the layer installs and stay hidden where the browser has no full screen (iPhone). `tests/browser-fullscreen.cjs` covers it with a stand-in API, because Chrome refuses full screen to a page a test is driving. |
 | `src/tune.js` | Developer-only layer, loaded only with `?tune` in the address. Sliders over the live look (exposure, sun, rim, fill light, air and colour grade, bloom) built with lil-gui (`vendor/lil-gui-0.21.0.esm.min.js`, MIT). Nothing is saved: Copy values puts the numbers on the clipboard to be written into the code. A control whose light, pass or module is missing hides itself. `tests/browser-tune.cjs` covers it. |
 | `src/skirmish.js` | Optional layer. Skirmish: the setup screen, the `Match` director behind `game.match` (waves on a timer, hive guards, the result and its record) and the start-screen button. Tuning is `SKIRMISH` in config; its styles are `src/skirmish.css`. |
 | `src/duel.js`, `src/duelnet.js`, `src/duel.css` | Optional layer. Duel: two players, one mirrored battle each. The lobby, the army draft, the `Duel` director (a `Match` subclass behind `game.match`), bug sends, the rival readout and the result (`duel.js`); the room-code connection (`duelnet.js`). Tuning is `DUEL` in config; `tests/browser-duel.cjs` covers it. |
@@ -616,6 +617,7 @@ scroll (no automatic edge scrolling) · Ctrl+1–9 set group, Shift+1–9 add, 1
 D defend (selected units stay home when the army attacks) · I unit panel · , and . rotate · touch: tap a unit, then tap ground/enemy/bunker to order it; pinch to zoom, twist to rotate ·
 F stim · R air strike · Shift+F promote · Shift+S salvage · Shift+E SCV (or F1) · Shift+Q all army (or F2) ·
 Shift+R laser · Shift+Z Titan cannon · Shift+D redeploy last round's army · Space pause · Esc cancel ·
+Shift+V full screen (Esc leaves it) ·
 Alt+1–7 in a duel sends that bug pack at your rival ·
 click a supply drop to collect it.
 Build hotkeys: Q Trooper, W wall, B bunker, G Atlas, T Hammer, V Vector, and once unlocked C Torch,

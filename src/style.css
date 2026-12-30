@@ -682,6 +682,13 @@ html, body {
 .hud .btn--off .sound-mute { display: block; }
 .hud .btn--more { display: none; font-size: 20px; }
 @media (max-width: 1150px) { .hud { gap: 10px; } .hud__brand h1 { display: none; } .hud__readouts { gap: 11px; } }
+/* Just above the ⋯ menu's breakpoint the row is full (hero.css closes its gaps there too): slimmer buttons keep full screen on it. */
+@media (min-width: 901px) and (max-width: 960px) {
+  .hud { padding-inline: 6px; }
+  .hud .btn { padding-inline: 5px; }
+  .hud .cam { padding-right: 4px; }
+  .hud .cam__btn { width: 24px; min-width: 24px; padding-inline: 3px; }
+}
 @media (max-width: 900px) {
   .hud { min-height: 42px; padding: 5px 8px; gap: 8px; }
   .hud__tools { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 6; margin: 0; padding: 9px; background: #0c1722; border: 1px solid var(--line); box-shadow: 0 6px 20px #0007; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 12px); }

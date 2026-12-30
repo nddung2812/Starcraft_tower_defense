@@ -142,6 +142,9 @@
 .menu__about span { flex: 1 0 100%; }
 .menu__about a { color: var(--menu-ice); text-underline-offset: 3px; }
 .menu__about a:hover { color: var(--menu-amber); }
+/* Full screen: a button, because it acts on this page, but it reads as one more of these links. */
+.menu__link { padding: 0; border: 0; background: none; color: var(--menu-ice); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.menu__link:hover { color: var(--menu-amber); }
 
 /* ---------------- the orders ---------------- */
 
