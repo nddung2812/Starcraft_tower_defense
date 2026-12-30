@@ -33,6 +33,7 @@ All base models are by Quaternius, from Poly Pizza. Most colours are replaced in
 
 ## Swarm models (`assets/models/`)
 
+No longer loaded since 30 Dec 2026: every enemy is an original sculpture in `src/brood.js`.
 All by Quaternius, downloaded unmodified from Poly Pizza; CC0 read from each page on 17 Nov 2026.
 The files keep their original colours: the swarm's palette and glowing eyes are painted on in the
 game (`tint` and `glow` in `MODEL_FILES`), which is how one file serves more than one creature.

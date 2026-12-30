@@ -43,7 +43,7 @@ export function updateBattlecruiser(u, dt, g) {
   const multiplier = u.stats.damage / CRUISER_TIERS[0].damage;
   for (const enemy of g.combatTargets.slice()) {
     if (enemy.dead || (enemy !== target && Math.hypot(enemy.x - impact.x, enemy.z - impact.z) > YAMATO.radius)) continue;
-    const damage = (enemy === target ? YAMATO.damage : YAMATO.splashDamage) * multiplier;
+    const damage = Math.round((enemy === target ? YAMATO.damage : YAMATO.splashDamage) * multiplier);
     enemy.takeDamage(damage + (enemy.armor || 0), g, u.yaw);
   }
   g.fx.label({ ...impact, y: impact.y + 1 }, `YAMATO · ${Math.round(YAMATO.damage * multiplier)}`, 'evolution');

@@ -50,8 +50,7 @@ Opened this way there is no score API, so the leaderboard is per-browser (localS
 | `src/bossmagic.js` | Optional layer. The boss's Firestorm and Earthquake behind `game.bossMagic`, driven from `MilestoneAssault.update` and cleared by `clearMarks()`. Tuning is `BOSS_MAGIC` in config and `milestonePlan()`; `tests/browser-boss-magic.cjs` covers it. |
 | `src/impacts.js` | Optional layer. What an enemy hit looks like on contact, behind `game.impacts`: claw slashes, spine shards, acid splash and pools. Fixed effect pools, presentation only. |
 | `src/plasma.js` | Optional layer. The plasma shield behind `game.plasma`: a globe over the base from research level 3, wider every third level. Friendly `takeDamage` calls `game.plasma?.absorb()` first. It is also a wall: `Zergling.holdAtShield()` puts back a bug that `plasma.bars()` says has just stepped in from outside and has it attack `plasma.spotFor(bug)` instead (the Skymother and her Talons have their own update and are not held). Tuning is `PLASMA_SHIELD` in config; `tests/browser-plasma.cjs` covers it. |
-| `src/thorns.js` | Optional layer. The hive's ground thorns and its growing looks behind `game.thorns`. `Hive.upgrade()` in `entities.js` adds the health every 10 s (a brood every second upgrade) with or without the layer. Tuning is `HIVE_THORNS` in config; `tests/browser-thorns.cjs` covers it. |
-| `src/hivestorm.js` | Optional layer. The spells of a hive left alive, behind `game.hivestorm`: lightning, a thunderstorm that follows the troops, and a blood bath that poisons them (`unit.venom`, `unit.venomT`). They reach the whole map and die with their hive. Learned by upgrade count (`hiveSpells()`), three times slower in a match. Tuning is `HIVE_STORM` in config; `tests/browser-hivestorm.cjs` covers it. |
+| `src/thorns.js` | Optional layer. The hive's ground thorns and its growing looks behind `game.thorns`. `Hive.upgrade()` in `entities.js` adds the health every 15 s (a brood every second upgrade) with or without the layer. Tuning is `HIVE_THORNS` in config; `tests/browser-thorns.cjs` covers it. |
 | `src/basetiers.js` | Optional layer. The home base's growing looks behind `game.baseTiers`: a big animated piece at every third research level, the whole building up to 20% larger, and the moment a level lands (a two-second ceremony at each tier). Looks only; tuning is constants at the top of the file. `tests/browser-basetiers.cjs` covers it. |
 | `src/maw.js` | Tunnel Maw: `MawAmbush` (timing, warning marks, eruption) and the `TunnelMaw` entity that swallows, holds and releases a unit. Tuning is `MAW` in config. |
 | `src/skymother.js` | Optional layer. The Skymother and her Talons behind `game.skyfleet`, models included (`registerModel()` in `assets.js`). Without the layer she is left out of the wave. Tuning is `SKYMOTHER` in config; `tests/browser-skymother.cjs` covers it. |
@@ -68,7 +67,9 @@ Opened this way there is no score API, so the leaderboard is per-browser (localS
 | `src/finish.js` | The last pass in High: light shafts through mist, tone map, vignette, grain. |
 | `src/contact.js` | Optional layer. Soft shadows under everything in Eco. |
 | `src/config.js` | **All tuning lives here**: map size, costs, unit and bug stats, wave plan, level paths, model files. |
-| `src/models.js` | Procedural low-poly models (units, bugs, buildings, boulders, spires; its Needler and Behemoth are the fallbacks for their files). The four ground strains and both flyers come from the swarm kit (see "Swarm models"). |
+| `src/models.js` | Procedural low-poly models of our own side: units, buildings, boulders, spires. |
+| `src/brood.js` | Every enemy: one recipe per creature, the shared pose rig and the Tunnel Maw. |
+| `src/sculpt.js` | The sculpting kit behind them: `tube`, `ball`, `horn`, `plate`, `sheet`, baked shading, one skinned mesh per creature, and the skin shader (shell, flesh, horn, glow, membrane). |
 | `src/assets.js` | `makeModel(kind)`: uses a `.glb` from `assets/models/` if present, else the procedural model; team rim light. The infantry (one shared `soldier.glb`) and Vector ship as files; the Hammer tank is the built-in `buildTank()` model again (its `MODEL_FILES` entry was removed Nov 15, 2026, so `assets/models/tank.glb` is no longer loaded); `MODEL_FILES` options repaint materials (`tint`), light them from within (`glow`), drop parts (`hide`), mark promotions (`tierTint`) and name swivelling turret parts (`turret`). Delete a file to get the built-in model back. |
 | `src/scene.js` | Renderer, lights, camera rig, post-processing (GTAO ambient occlusion, MSAA, bloom), FX quality toggle. |
 | `src/ui.js` | Inspector panel, command card, selection chips, leaderboard rendering, HUD readouts. |
@@ -184,7 +185,7 @@ hive personalities are not.
   the wave and hive callouts and the result (`showMatchBanner`) from `matchStart`, `wave`,
   `hiveDown` and `matchOver`.
 - **Hives in the stand are not what the older notes below say.** They can be attacked for the
-  whole round, they hatch a brood every 20 seconds, the raid has no time limit, and a round ends
+  whole round, they hatch a brood every 30 seconds, the raid has no time limit, and a round ends
   only when every hive is destroyed.
 - **Four suites were already failing before Skirmish** (checked against a clean export of
   `e465309`) and still fail the same way; their causes have not been investigated:
@@ -227,7 +228,7 @@ The owner found the maps boring and repetitive and asked for ten graphics steps,
 
 ## Skymother (Nov 18, 2026)
 
-- A slow armoured flyer from round 11 with a bursting bile cannon (`BileBolt`, in `game.acids`). She launches 10 Talons, grows a lost one back every 3.5 seconds and hunts Titans first. Rules and numbers are in `BALANCE.md`.
+- A slow armoured flyer from round 11 with a bursting bile cannon (`BileBolt`, in `game.acids`). She launches 10 Talons, grows a lost one back every 10 seconds and hunts Titans first. Rules and numbers are in `BALANCE.md`.
 - **Talons are `Zergling` subclasses in `game.zerglings`** (`isTalon`), so every weapon can hit them, but their
   `takeDamage` never calls `onKill`: she regrows them forever, so a kill would be free score and minerals.
 - A Talon that docks marks itself `dead` with `escaped` set, like a Maw that dives. All of them fall when she dies, so
@@ -414,7 +415,7 @@ shared defense line so it can cover both opening routes. Map size still grows ev
 rounds from 56×56 to a maximum of 128×128.
 
 Basic enemy counts now rise by a few each round instead of doubling on round 2.
-Health grows by 10% of base HP per round and speed by 1.5% of base speed per round,
+Health grows by 11% of base HP per round (`HEALTH_GROWTH`; 10% before Dec 30, 2026) and speed by 1.5% of base speed per round,
 capped at +30%. New enemy types and five-round boss milestones retain their introductions.
 Version-1 and version-2 checkpoints reconstruct their original terrain and placed hardware;
 the next round uses version 3.
@@ -535,22 +536,13 @@ the balance suite checks the starting squad can clear both opening approaches.
   `userData.weapon` (with `userData.muzzle`), and optionally `userData.anim(state, dt)`
   (`solid: true` means no separate turret). Bugs with `userData.serpent` use `animateSerpent`;
   bugs with `userData.swarm` are posed by `userData.swarm.pose({ gait, run, swing, air, time })`.
-- **Swarm models (Nov 15, 2026).** Ripper, Leaper, Brute and Corroder (`zergling`, `hopper`,
-  `warrior`, `tanker`) are original insect designs built by `buildSwarmling(strain)` from a kit
-  per strain (`ripperKit()` and so on); the Wraith and Brood Ray come from `buildSkyhunter()`.
-  Colour is baked into vertex colours, so every strain shares `SWARM_SHELL` and `SWARM_GLOW`, and
-  each kit's geometry is built once and shared by every bug: never dispose a bug's geometry or
-  recolour its material per bug. Keep them original: do not import or copy another game's
-  creature models (the linked StarCraft II Zergling file was declined for that reason).
-  `tests/browser-bugs.cjs` checks size, footing, draw calls, poses, death and the flyers.
-- **Swarm beasts from files (Nov 17, 2026).** The Needler, the Behemoth and the four milestone
-  bosses are CC0 Quaternius `.glb` files (`needler`, `behemoth`, `warden`, `tyrant`; sources in
-  `assets/CREDITS.md`), repainted by `tint` and lit by `glow` in `MODEL_FILES`, so the spider is
-  both the Needler and the Hollow Queen and the Breacher and World Eater share a body. A boss's
-  kind comes from `milestonePlan().model`; `MilestoneBoss` swaps it in for the Brute and seats
-  the crown and health bar from `userData.height`. Delete a file and that creature is the
-  built-in model again (`buildNeedler`, `buildUltralisk`, an oversized Brute), so keep those.
-  The four ground strains must stay built-in: `browser-bugs.cjs` fails if a file replaces one.
+- **Enemy models (Dec 30, 2026).** All enemies except the Skymother and her Talons are original sculptures in
+  `brood.js`, drawn as one skinned mesh each (a second for wings). Geometry and skins are built once per kind and shared:
+  never dispose or recolour them per bug. `userData.swarm.pose({ gait, run, swing, air, time, dead })` moves a creature,
+  `userData.height` seats its health bar and crown, and `hide` (vec4: openness, edge, material, glow) is per vertex.
+  A `mesh.boundingSphere` is set by hand, or three.js measures every point of every copy. Keep the designs original: do
+  not import or copy another game's creatures. The old animal files (`needler`, `behemoth`, `warden`, `tyrant`.glb) are
+  no longer loaded. `tests/browser-bugs.cjs` checks size, footing, draw calls, poses, death and the flyers.
 - **Map size.** `COLS`/`ROWS` are maximums (128), not active dimensions. Use `mapDimensions(level)`
   for generation, `layout.cols/rows` for terrain, and `grid.COLS/ROWS` for indexing, input, routing
   and movement. A `Grid.load()` can grow or shrink its storage; never index it with the cap.

@@ -102,14 +102,30 @@ the stronger base infantry and cheaper promotions.
 
 | Enemy | First round | HP | Armor | Damage / interval | Range | Speed | Bounty multiplier |
 | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
-| Ripper | 1 | 37 | 0 | 6 / 0.55 s | 0.95 | 2.4 | 1 |
-| Needler | 3 | 76 | 1 | 10 / 1.10 s | 5.2 | 1.85 | 3 |
-| Brute | 4 | 150 | 3 | 12 / 0.90 s | 1.05 | 1.35 | 3 |
-| Wraith | 5 | 100 | 1 | 10 / 1.15 s | 5.0 | 3.1 | 4 |
-| Leaper | 6 | 55 | 0 | 7 / 0.65 s | 0.9 | 2.7 | 2 |
-| Corroder | 8 | 276 | 1 | 18 / 1.70 s | 6.0 | 1.05 | 5 |
-| Skymother | 11 | 3000 | 7 | 56 / 2.20 s burst, launches 10 Talons | 7.5 | 1.1 | 40 |
-| Talon | with her | 55 | 0 | 8 / 1.30 s | 2.8 | 5.4 | 0 |
+| Ripper | 1 | 40 | 0 | 7 / 0.55 s | 0.95 | 2.4 | 1 |
+| Needler | 3 | 91 | 1 | 12 / 1.10 s | 5.2 | 1.85 | 3 |
+| Brute | 4 | 180 | 4 | 14 / 0.90 s | 1.05 | 1.35 | 3 |
+| Wraith | 5 | 120 | 1 | 12 / 1.15 s | 5.0 | 3.1 | 4 |
+| Leaper | 6 | 66 | 0 | 8 / 0.65 s | 0.9 | 2.7 | 2 |
+| Brood Ray | 7 | 264 | 3 | 22 / 1.65 s | 5.8 | 2.1 | 7 |
+| Corroder | 8 | 331 | 1 | 22 / 1.70 s | 6.0 | 1.05 | 5 |
+| Behemoth | 8 | 1560 | 7 | 58 / 1.15 s sweep | 1.65 | 1.6 | 18 |
+| Skymother | 11 | 2400 | 6 | 48 / 2.20 s burst, launches 10 Talons | 7.5 | 1.1 | 40 |
+| Talon | with her | 66 | 0 | 10 / 1.30 s | 2.8 | 5.4 | 0 |
+
+**Stronger swarm (Dec 30, 2026).** The owner asked for stronger enemies. Every breed has 20% more health and about 20% more
+damage, Brutes have a point more armour, and health grows 11% of base a round instead of 10%. Bosses have about 25% more
+health and 20% more bite damage; their spells are unchanged. Speed, reach, wave sizes and bounties are unchanged. Older numbers
+further down this file predate this. The Ripper gets only 8% more health so that a Trooper still needs five shots in round 1. In
+Survival and duels wave bugs bring 80% of these health figures (`SKIRMISH.vigour`), because waves there never pause.
+
+**Army limit (Dec 30, 2026).** A player can field 50 units (`UNIT_LIMIT`), counting troops in bunkers and free Troopers. The hero,
+the Patch Rig, walls and bunkers do not count. At the limit unit cards are greyed out, free Troopers stop arriving and Redeploy
+leaves the rest waiting. A save with more keeps them all.
+
+**Whole-number damage (Dec 30, 2026).** Every hit and every damage figure is a whole number. Bonuses (base research, Pulse Rifle
+Kit, bunker cannons, siege mode, chain lightning, structure damage) are rounded to the nearest one, and a hit after armour is at
+least 1. A Trooper's 8 becomes 9, 10, 12, 13 over the first four research levels.
 
 Brutes remain armored blockers. Leapers trade some melee DPS for their wall-jumping
 mobility. Corroders now actually appear in round eight; the previous count formula
@@ -567,30 +583,30 @@ The swarm's answer to the Titan: a slow armoured flyer with a bursting cannon an
 
 - **Arrival.** From round 11, 9 seconds into the wave. One per wave, two from round 21, three from round 31.
   Never on a boss round (every fifth), and at most three alive at once. HP grows with the round like any bug
-  (6,000 at round 11). In Survival mode, where a wave comes every 40 seconds, she joins from wave 16, one at a time.
-- **Bile cannon.** Every 2.2 s she fires a bolt at her target for 56 damage. It bursts for 28 on everything else
+  (4,000 at round 11). In Survival mode, where a wave comes every 40 seconds, she joins from wave 16, one at a time.
+- **Bile cannon.** Every 2.2 s she fires a bolt at her target for 40 damage. It bursts for 20 on everything else
   within 1.5 tiles, on the target's own layer (ground or air). Buildings take 40% of either figure.
 - **Talons.** She carries 10 and launches one every 0.3 s at anything within 7.5 tiles, a Titan first. They hit
   ground and air. Each has 55 HP; each shot does 8, 14 to a Titan, and 3.2 to buildings. With nothing in reach they fly home.
-- **Regrowth.** One lost Talon grows back every 3.5 seconds, shown by a brood sac swelling on her back. Talons score
+- **Regrowth.** One lost Talon grows back every 7 seconds, shown by a brood sac swelling on her back. Talons score
   nothing and pay nothing, because she can always make more. They all fall when she dies. She pays 320 minerals and
   counts as one kill.
 - **Tuning is `SKYMOTHER` and `BREEDS.skymother` / `BREEDS.talon` in `src/config.js`.**
 
-Retuned on Dec 30, 2026 at the owner's request, smaller, stronger and quicker to breed: drawn 24% smaller (scale 1.575 → 1.2),
-HP 2000 → 3000, armour 6 → 7, cannon 40 → 56, regrowth 7 → 3.5 s. Talons are unchanged.
+Strengthened on Nov 19, 2026 (HP 1400 → 2000, armour 5 → 6, cannon 32 → 40 every 2.6 → 2.2 s, Talons 40 → 55 HP and 6 → 8 damage,
+regrowth 10 → 7 s) and drawn 10% smaller (scale 1.75 → 1.575). The duels below were run before that change.
 
 One Skymother at round 11, six simulated fights per row, with the army ordered to attack her:
 
-| Army | Wins before | Wins now | Army health left now | Her health left now |
-| --- | ---: | ---: | ---: | ---: |
-| 1 Titan | 0 of 6 | 0 of 6 | 0% | 62% |
-| 2 Titans | 6 of 6 | 3 of 6 | 5% | 7% |
-| 3 Titans | 6 of 6 | 6 of 6 | 72% | 0% |
-| 6 Spectres | 0 of 6 | 0 of 6 | 0% | 82% |
-| 10 Spectres | 1 of 6 | 0 of 6 | 0% | 61% |
-| 10 Atlas | 0 of 6 | 0 of 6 | 0% | 74% |
-| 1 Titan, 5 Spectres, 3 Atlas, 1 Medic | 6 of 6 | 5 of 6 | 18% | 0% |
+| Army | Wins | Army health left | Her health left |
+| --- | ---: | ---: | ---: |
+| 1 Titan | 1 of 6 | 1% | 2% |
+| 1 Titan, Yamato unavailable | 0 of 6 | 0% | 47% |
+| 2 Titans | 6 of 6 | 95% | 0% |
+| 6 Atlas (960 minerals) | 0 of 6 | 9% | 80% |
+| 6 Spectres (900) | 2 of 6 | 25% | 30% |
+| 4 Vectors (960) | 0 of 6 | 0% | 88% |
+| 15 Troopers (900) | 0 of 6 | 8% | 95% |
 
 These are isolated duels with unpromoted units and no research, not full rounds.
 `tests/browser-skymother.cjs` covers waves, launch, the cannon, targets, recall, regrowth, scoring, death, the cap and a missing layer.
@@ -644,7 +660,7 @@ on sides (opposite sides first). The swarm and health factors multiply: four Fie
 | Waves | Wave 1 at the start, then one per wave gap whether or not the last is dead |
 | Wave N | The endless stand's round-N swarm (`wavePlan(N)`) scaled to the setup, dealt to the hives in turn |
 | Pay for each wave held | 40 + 15 × the wave just held, paid as the next wave leaves. Kills pay as usual |
-| Hive health | 2,600 times the swarm setting's factor, plus a free upgrade every 10 s: +34 on Calm, +50 on Standard, +75 on Fierce (max and current) |
+| Hive health | 2,600 times the swarm setting's factor, plus a free upgrade every 15 s: +51 on Calm, +75 on Standard, +113 on Fierce (max and current) |
 | Hive guards | Hit a hive and it hatches round(3 + 0.5 × (wave − 1)) bugs beside itself, 10 at most, once per 6 seconds per hive. Rippers, with every fourth a Brute from wave 4, at +10% health per wave |
 | Hive bounty | 250 minerals |
 | A destroyed hive | Stops sending what it had queued, and its share of every later wave is gone |
@@ -659,43 +675,13 @@ Both modes. Tuning is `HIVE_THORNS` and `HIVE_RAID.upgradeHp` in `src/config.js`
 
 | Rule | Value |
 | --- | --- |
-| Free upgrade | Every 10 s of battle (15 s until 30 December 2026). In the endless stand every second upgrade (so every 20 s) also hatches a brood |
+| Free upgrade | Every 15 s of battle. In the endless stand every second upgrade (so every 30 s) also hatches a brood |
 | Health per upgrade | Endless: 10% of the hive's starting health. Survival: see the table above. Added to maximum and current health, so it never refills the bar |
-| Thorns wake | After 10 s of battle, with the first upgrade |
+| Thorns wake | After 15 s of battle, with the first upgrade |
 | Thorn attack | Every 4.5 s at the nearest ground unit within 9 tiles. A red ring warns for 0.9 s, then thorns hit ground units within 0.9 tiles |
 | Thorn damage | 20 + 0.75 per upgrade, 40 at most, before armour |
 | Safe from thorns | Aircraft and crews inside bunkers. Walls, bunkers and the base are not targeted |
 | Looks | Each of the first 11 upgrades adds to the model: veins, spines, eyes, tusks, more spines, more eyes, hooked limbs, a third spine ring, two more eyes, a second ring of tusks, a bone crown. The flesh blackens and the glow turns from gold to blood red over those 11. The hive grows 3% per upgrade, up to 160% |
-
-### Hive spells (30 December 2026)
-
-Both modes. A hive that is left alive learns three spells and casts them at troops anywhere on the map, so waiting at
-home is no longer safe. They stop the moment that hive dies. Tuning is `HIVE_STORM` in `src/config.js`, the code is
-`src/hivestorm.js`.
-
-| Spell | Learned in Endless | Learned in Survival and duels | What it does |
-| --- | --- | --- | --- |
-| Lightning | 0:40 (level 5) | 2:00 (level 13) | A ring closes for 1.1 s, then a bolt hits everything within 1.1 tiles: 30, +2 per later upgrade, 70 at most |
-| Thunderstorm | 1:20 (level 9) | 4:00 (level 25) | A cloud 3 tiles in radius drifts after the troops for 6 s with a bolt every 0.75 s: 20, +1.5, 50 at most, within 0.7 tiles |
-| Blood bath | 2:00 (level 13) | 6:00 (level 37) | A pool 2.6 tiles in radius for 8 s. Poison takes 9 a second, +0.6, 24 at most, through armour, and lasts 4 s after leaving |
-
-- Damage is multiplied by 0.5 + 0.1 per round (or wave), 1.4 at most: 60% in round 1, 100% in round 5. In Survival the
-  "+ per later upgrade" is counted at a third of the pace, like the learning, and all damage is cut to 20%.
-- A hive casts every 14 s, falling to 8 s, newest spell first and then the others in turn. All hives
-  share a pause between casts: 5 s in Endless, 14 s in Survival and duels.
-- Safe: bunker crews from all three, aircraft from the blood. The plasma shield absorbs hits on anything under it, and
-  spells do not hold back its recharge.
-  Buildings are never hit. A Medic within 3 tiles cures the poison once the unit is out of the pool. Pools do not stack.
-
-Bot matches without the unreleased tougher enemies. The bot has a hero and never dodges:
-
-| Plan | Without spells | With spells |
-| --- | --- | --- |
-| Endless, attack 20 s into every round, seeds 1 to 6 | 5 of 6 clear round 5 | 6 of 6 clear round 5 |
-| Endless, hold at home for 90 s, then attack, seeds 1 to 6 | Not measured at this pace | 2 of 6 clear round 5 within 13 minutes, 2 bases fall by round 2 |
-| Survival, default setup, push at wave 9, seed 12345 | 8 of 8 wins (at the 15 s pace) | 8 of 15 wins (2 of 9 at 35% damage) |
-
-The bot in `browser-skirmish.cjs` has no hero and won about 1 match in 8 even without the spells.
 
 The result is the time to win. The best time, wins and matches played are kept per setup (hives,
 swarm, map size and minerals) and per browser in `td.skirmish.v1`; the last setup is remembered

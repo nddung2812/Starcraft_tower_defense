@@ -1,6 +1,6 @@
 // The hero's sheet: levels, attributes, item and gem rolls, sockets, the forge and the save. No rendering, so
 // node can test it (tests/hero-items.mjs). Tuning is `HERO` and `LOOT` in config.
-import { HERO, HERO_INFO, HERO_TIERS, LOOT, UNITS, applyBaseUpgrade } from './config.js';
+import { HERO, HERO_INFO, HERO_TIERS, LOOT, UNITS, BASE_UPGRADE, applyBaseUpgrade } from './config.js';
 
 export const HERO_KEY = 'td.hero.v1';
 export const SLOTS = Object.keys(LOOT.slots);
@@ -207,7 +207,10 @@ export function heroStats(profile, baseLevel = 0) {
     armor: HERO_INFO.armor + Math.floor(profile.level / HERO.armorEvery) + gear.armor,
     moveSpeed: UNITS.hero.speed * (1 + gear.speed / 100)
   };
+  // Kept exact so gear can be compared closely; hits and the character sheet round it.
+  const damage = stats.damage * (1 + baseLevel * BASE_UPGRADE.bonus);
   applyBaseUpgrade(stats, baseLevel);
+  stats.damage = damage;
   return { stats, gear, melee: HERO.melee.multiplier * (1 + gear.melee / 100) };
 }
 
@@ -217,7 +220,7 @@ export const blastDamage = (profile, gear) => Math.round((HERO.skills.blast.base
 export function sheetRows(profile, baseLevel = 0) {
   const { stats, melee, gear } = heroStats(profile, baseLevel), whole = v => String(Math.round(v)), one = v => String(Number(v.toFixed(1)));
   return [
-    ['Health', stats.hp, whole], ['Armor', stats.armor, one], ['Gun damage', stats.damage, one], ['Melee damage', stats.damage * melee, one],
+    ['Health', stats.hp, whole], ['Armor', stats.armor, one], ['Gun damage', stats.damage, whole], ['Melee damage', stats.damage * melee, whole],
     ['Attacks per second', 1 / stats.attackSpeed, v => v.toFixed(2)], ['Critical chance', gear.crit, v => `${one(v)}%`],
     ['Range', stats.range, one], ['Move speed', stats.moveSpeed, v => v.toFixed(2)],
     ['Life on melee hit', gear.leech, v => `${one(v)}%`], ['Health per second', gear.regen, one],

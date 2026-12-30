@@ -35,7 +35,7 @@ const assert = require('node:assert/strict');
       // A garrisoned and downed unit receives the same run upgrade without reviving.
       m.downed = true; m.hp = 0; g.minerals = 350;
       const second = g.upgradeBase() && g.completeBaseUpgrade();
-      const downed = m.downed && m.hp === 0 && m.stats.damage === 8 * 1.3;
+      const downed = m.downed && m.hp === 0 && m.stats.damage === 10;
       m.downed = false; m.hp = m.maxHp;
       g.laserCharge = 47.5;
       const save = captureCheckpoint(g, { player: 'Tester', quickDeployment: true, guideDismissed: true });
@@ -90,14 +90,14 @@ const assert = require('node:assert/strict');
     assert.equal(upgrades.rejected, true);
     for (const [key, ok] of Object.entries(upgrades.timer)) assert.equal(ok, true, `build timer: ${key} ${JSON.stringify(upgrades.meshes)}`);
     assert.deepEqual(upgrades.times, [6, 8, 18, 106]);
-    assert.deepEqual(upgrades.first, { level: 1, minerals: 0, cost: 350, damage: 9.2, maxHp: 63, ratio: 0.5, scv: 81 });
+    assert.deepEqual(upgrades.first, { level: 1, minerals: 0, cost: 350, damage: 9, maxHp: 63, ratio: 0.5, scv: 81 });
     for (const u of upgrades.future) {
-      assert.equal(u.damage, u.baseDamage * 1.15, u.kind);
+      assert.equal(u.damage, Math.round(u.baseDamage * 1.15), u.kind);
       assert.equal(u.hp, Math.round(u.baseHp * 1.15), u.kind);
       assert.equal(u.stable, true);
     }
     for (const key of ['second', 'downed', 'valid', 'invalid', 'oldValid', 'oldDefaults']) assert.equal(upgrades[key], true, key);
-    assert.deepEqual(upgrades.restored, { level: 2, charge: 47.5, damage: 10.4, scvHp: 91 });
+    assert.deepEqual(upgrades.restored, { level: 2, charge: 47.5, damage: 10, scvHp: 91 });
 
     const raid = await page.evaluate(async () => {
       const g = game;

@@ -424,6 +424,11 @@ function setPlacing(id) {
     else ui.toast(`${BUILD[id].name} is locked`, `Clear Round ${BUILD[id].unlock - 1} to unlock it.`);
     return;
   }
+  if (id && placing !== id && UNITS[id] && game.armyFull) {
+    sfx.deny();
+    ui.toast(`Army full · ${game.armySize} units`, 'Salvage or lose a unit to make room.');
+    return;
+  }
   placing = placing === id ? null : id;
   if (placing) { setLaserAim(false); airAim = false; ui.setAirArmed(false); setTargeting(null); }
   ui.setPlacing(placing);
@@ -1414,6 +1419,7 @@ function layer(name, install) {
 }
 layer('menu', async () => (await import('./menu.js')).installMenu());
 layer('touch', async () => (await import('./touch.js')).installTouch(canvas, stage, { cancelDrag: endDrag }));
+layer('fullscreen', async () => (await import('./fullscreen.js')).installFullscreen());
 layer('atmosphere', async () => (await import('./atmosphere.js')).installAtmosphere(game, stage));
 layer('contact', async () => (await import('./contact.js')).installContactShadows(game, stage));
 layer('story', async () => (await import('./story.js')).installStory(game, ui));
@@ -1422,7 +1428,6 @@ layer('groundfire', async () => (await import('./groundfire.js')).installGroundF
 layer('bossmagic', async () => (await import('./bossmagic.js')).installBossMagic(game));
 layer('impacts', async () => (await import('./impacts.js')).installImpacts(game));
 layer('thorns', async () => (await import('./thorns.js')).installThorns(game, ui));
-layer('hivestorm', async () => (await import('./hivestorm.js')).installHiveStorm(game, ui));
 layer('plasma', async () => (await import('./plasma.js')).installPlasma(game, ui));
 layer('basetiers', async () => (await import('./basetiers.js')).installBaseTiers(game));
 layer('skymother', async () => (await import('./skymother.js')).installSkymother(game, ui));

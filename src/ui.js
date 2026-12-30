@@ -2,14 +2,12 @@ import * as THREE from 'three';
 import { installScouting } from './scouting.js';
 import { startYamato, yamatoTarget } from './battlecruiser.js';
 import { BUILD, ZERG_INFO, BREEDS, ECON, UNITS, AIR_STRIKE, OVERDRIVE, BASE_UPGRADE, BASE_LASER, BASE_INCOME, incomeTier, incomeMinerals, YAMATO, CRUISER_TIERS, applyBaseUpgrade } from './config.js';
-import { buildZergling, buildWall, buildCore, buildHatchery, CORE_STAGES } from './models.js';
-import { makeModel, loadedModels } from './assets.js';
+import { buildWall, buildCore, buildHatchery, CORE_STAGES } from './models.js';
+import { makeModel } from './assets.js';
 import { EVOLUTIONS, EVOLUTION_RULES, HIVE_RAID } from './config.js';
 import { evolutionDescription } from './evolutions.js';
 
 const $ = (id) => document.getElementById(id);
-/* Enemies shown in the unit panel as themselves rather than as a Ripper. */
-const OWN_PORTRAIT = new Set(['ultralisk', 'maw', 'skymother', 'talon']);
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /* A tiny second renderer that spins the real 3D model in the inspector. */
@@ -64,14 +62,13 @@ class Portrait {
       this.camera.position.set(1.7, 1.05, 3.15);
       this.camera.lookAt(0.05, 0.32, 0);
     } else {
-      this.current = OWN_PORTRAIT.has(kind) ? model(kind) : loadedModels().includes('zergling') ? model('zergling') : buildZergling();
-      this.camera.position.set(0, 0.62, 1.7);
-      this.camera.lookAt(0, 0.22, 0);
+      this.current = model(kind);
+      this.frame(this.current);
     }
     this.current.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
     this.pivot.add(this.current);
     if (kind === 'cruiser') this.frame(this.current, { close: 0.4, rise: 0.42 });   // look down on the deck
-    else if (this.current.userData.fromFile || OWN_PORTRAIT.has(kind)) this.frame(this.current);
+    else if (this.current.userData.fromFile) this.frame(this.current);
   }
 
   /** Fit the camera to a model file, whatever its proportions. */
@@ -443,7 +440,7 @@ export class UI {
     this.inspect = { kind, tier, entity };
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('tab--active', b.dataset.unit === kind));
     document.querySelector('.panel').dataset.faction = kind;
-    this.portrait.show(OWN_PORTRAIT.has(entity?.breedId) ? entity.breedId : entity?.kind === 'core' || entity?.kind === 'hive' ? entity.kind : kind, entity?.kind === 'core' ? this.game.baseLevel : tier);
+    this.portrait.show(entity?.breedId ? entity.plan?.model || entity.breedId : entity?.kind === 'core' || entity?.kind === 'hive' ? entity.kind : kind, entity?.kind === 'core' ? this.game.baseLevel : tier);
     this.renderStats();
   }
 
@@ -490,8 +487,7 @@ export class UI {
       $('pName').textContent = hive ? 'Rift Hive' : `Ridge Relay · Upgrade ${g.baseLevel}`;
       $('pRole').textContent = hive ? (g.match ? `Destroy it to win · ${entity.reward} minerals` : `Level ${entity.upgrades + 1} · grows in ${Math.ceil(HIVE_RAID.evolutionInterval - entity.evolutionT)}s · ${entity.reward} minerals`) : 'Army research / piercing laser';
       $('pFaction').textContent = hive ? 'The Rift Brood' : 'Breachline Compact';
-      $('pBio').textContent = hive && g.match ? 'The swarm comes from here. Destroy every hive to win the match. Attack (A) sends the whole army.' : hive ? 'This brood egg evolves every ' + HIVE_RAID.evolutionInterval * HIVE_RAID.broodEvery + ' combat seconds, hatching a larger swarm each time. Destroy it to stop reinforcements and earn minerals. Attack (A) sends the whole army. Destroy every enemy base to finish the round. Surviving bases keep evolving until you destroy them.' : `Upgrade the base to raise its own health and boost every current and future unit. ${g.laserGuns > 1 ? 'The cannon has two lasers. Each charges for 90 seconds on its own rail, and they fire one at a time at different targets.' : `The cannon tracks enemies and automatically fires a piercing laser every 90 seconds when a target is available. A second laser comes online at base level ${BASE_LASER.twinLevel}.`} Upgrades and energy carry across rounds.`;
-      if (hive && g.hivestorm) $('pBio').textContent += ' ' + g.hivestorm.summary(entity);
+      $('pBio').textContent = hive && g.match ? 'The swarm comes from here. Destroy every hive to win the match. Attack (A) sends the whole army.' : hive ? 'This brood egg evolves every 30 combat seconds, hatching a larger swarm each time. Destroy it to stop reinforcements and earn minerals. Attack (A) sends the whole army. Destroy every enemy base to finish the round. Surviving bases keep evolving until you destroy them.' : `Upgrade the base to raise its own health and boost every current and future unit. ${g.laserGuns > 1 ? 'The cannon has two lasers. Each charges for 90 seconds on its own rail, and they fire one at a time at different targets.' : `The cannon tracks enemies and automatically fires a piercing laser every 90 seconds when a target is available. A second laser comes online at base level ${BASE_LASER.twinLevel}.`} Upgrades and energy carry across rounds.`;
       $('pQuote').textContent = '';
       $('stats').innerHTML = statRow('Hit Points', Math.ceil(entity.hp) + ' / ' + entity.maxHp, entity.hp / entity.maxHp, '#5ef08a');
     } else if (entity?.kind === 'wall') {
@@ -544,7 +540,7 @@ export class UI {
       const accent = spec.info.accent;
       $('stats').innerHTML =
         statRow('Hit Points', Math.round(s.hp), s.hp / 380, '#5ef08a') +
-        statRow(spec.heals ? 'Heal' : 'Damage', shots > 1 ? Number(s.damage.toFixed(1)) + ' ×' + shots : Number(s.damage.toFixed(1)), (s.damage * shots) / 50, spec.heals ? '#7dffb0' : '#f0b23c') +
+        statRow(spec.heals ? 'Heal' : 'Damage', shots > 1 ? Math.round(s.damage) + ' ×' + shots : Math.round(s.damage), (s.damage * shots) / 50, spec.heals ? '#7dffb0' : '#f0b23c') +
         statRow('Armour', s.armor, s.armor / 4, '#9aa3a8') +
         statRow(spec.heals ? 'Heal Rate' : 'Fire Rate', (1 / s.attackSpeed).toFixed(2) + '/s', (1 / s.attackSpeed) / 3.5, '#f0b23c') +
         statRow('Range', s.range.toFixed(1) + ' tiles', s.range / 8, accent) +
@@ -663,7 +659,7 @@ export class UI {
       const spec = BUILD[b.dataset.build];
       const limited = g.atUnitLimit(spec.id);
       b.disabled = limited;
-      b.title = limited ? `${spec.name} · Maximum ${spec.maxActive} active units` : `${spec.name} · ${spec.cost} minerals (${spec.key})`;
+      b.title = limited ? (UNITS[spec.id] && g.armyFull ? `${spec.name} · Army full, ${g.armySize} units` : `${spec.name} · Maximum ${spec.maxActive} active units`) : `${spec.name} · ${spec.cost} minerals (${spec.key})`;
       b.classList.toggle('card--poor', limited || g.minerals < spec.cost);
     });
 

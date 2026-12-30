@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { MODEL_FILES } from './config.js';
 import { worn, withEdges } from './wear.js';
-import { buildBattlecruiser, buildMarine, buildGoliath, buildTank, buildScv, buildBunker, buildBug, buildFalcon, buildSkyhunter, buildScorcher, buildDeadeye, buildMender, buildPack } from './models.js';
+import { buildBrood, buildTunnelMaw, isBrood } from './brood.js';
+import { buildBattlecruiser, buildMarine, buildGoliath, buildTank, buildScv, buildBunker, buildFalcon, buildScorcher, buildDeadeye, buildMender, buildPack } from './models.js';
 
 /*
  * Every unit model comes from makeModel(). If a .glb for that unit was found in
@@ -14,12 +15,9 @@ import { buildBattlecruiser, buildMarine, buildGoliath, buildTank, buildScv, bui
  */
 
 const PROCEDURAL = {
-  ultralisk: () => buildBug('ultralisk'),
-  maw: () => buildBug('maw'),
+  maw: () => buildTunnelMaw(),
   cruiser: (tier) => buildBattlecruiser(tier),
   falcon: (tier) => buildFalcon(tier),
-  skyhunter: () => buildSkyhunter(),
-  broodray: () => buildSkyhunter(true),
   marine: (tier) => buildMarine(tier),
   scorcher: (tier) => buildScorcher(tier),
   deadeye: (tier) => buildDeadeye(tier),
@@ -27,30 +25,20 @@ const PROCEDURAL = {
   goliath: (tier) => buildGoliath(tier),
   tank: () => buildTank(),
   scv: () => buildScv(),
-  bunker: () => buildBunker(),
-  zergling: () => buildBug('zergling'),
-  warrior: () => buildBug('warrior'),
-  hopper: () => buildBug('hopper'),
-  tanker: () => buildBug('tanker'),
-  needler: () => buildBug('needler'),
-  // bosses without a file of their own are an oversized Brute, as they always were
-  warden: () => buildBug('warrior'),
-  breacher: () => buildBug('warrior'),
-  queen: () => buildBug('warrior'),
-  eater: () => buildBug('warrior')
+  bunker: () => buildBunker()
 };
 
 /* Team-colour rim light: blue edges on our side, violet on the swarm. Bunkers mutate their own paint, so they are left alone. */
 const RIM = {
-  ultralisk: [0xc06bff, 0.25], maw: [0xc06bff, 0.28],
+  ultralisk: [0xc06bff, 0.13], maw: [0xc06bff, 0.14],
   cruiser: [0xffbd69, 0.25],
-  broodray: [0x86d94a, 0.3],
-  falcon: [0x71e7e0, 0.35], skyhunter: [0xc06bff, 0.3],
+  broodray: [0xa6e07a, 0.14],
+  falcon: [0x71e7e0, 0.35], skyhunter: [0xa88aff, 0.16],
   scorcher: [0xffb070, 0.3], deadeye: [0xc9a8ff, 0.34], mender: [0x7dffb0, 0.3],
   marine: [0x5ad7ff, 0.32], goliath: [0x5ad7ff, 0.32], tank: [0x5ad7ff, 0.3], scv: [0x5ad7ff, 0.28],
-  zergling: [0xc06bff, 0.3], warrior: [0xc06bff, 0.3], hopper: [0xc06bff, 0.3], tanker: [0xc06bff, 0.3],
-  needler: [0xc06bff, 0.3],
-  warden: [0xc06bff, 0.3], breacher: [0xff7a4a, 0.3], queen: [0xff5a8a, 0.34], eater: [0xff8a3a, 0.36]
+  zergling: [0x9a6bff, 0.16], warrior: [0xff8a6a, 0.12], hopper: [0xffb070, 0.14], tanker: [0xb6e05a, 0.14],
+  needler: [0xff8a7a, 0.14],
+  warden: [0x9a6bff, 0.18], breacher: [0xff7a4a, 0.14], queen: [0xff5a8a, 0.14], eater: [0xff8a3a, 0.2]
 };
 
 /** An optional layer adds its own creature here, with its team-colour rim light. */
@@ -184,6 +172,11 @@ function rimmed(mat, kind, color, strength, scale, edges) {
   let m = rimmed.cache.get(key);
   if (m) return m;
   m = mat.clone();
+  if (mat.userData.finish) {           // the brood brings its own skin (sculpt.js)
+    mat.userData.finish(m, { rim: new THREE.Color(color).multiplyScalar(strength) });
+    rimmed.cache.set(key, m);
+    return m;
+  }
   const look = swarm ? 'chitin' : SOFT.test(mat.name) ? 'soft' : STEEL.test(mat.name) ? 'steel' : 'armor';
   if (swarm) { m.metalness = 0; m.roughness = Math.min(m.roughness, 0.4); }
   else if (look === 'soft') { m.metalness = 0; m.roughness = 0.82; }
@@ -322,7 +315,7 @@ function instance(kind, L, tier = 0) {
 /** The model for a unit kind (and tier, for procedural Marines/Goliaths). */
 export function makeModel(kind, tier = 0, { rim = true } = {}) {
   const L = loaded[kind] || (MODEL_FILES[kind]?.fallback && loaded[MODEL_FILES[kind].fallback]);
-  const root = L ? instance(kind, L, tier) : PROCEDURAL[kind](tier);
+  const root = L ? instance(kind, L, tier) : isBrood(kind) ? buildBrood(kind) : PROCEDURAL[kind](tier);
   if (rim) applyRim(root, kind);
   return root;
 }

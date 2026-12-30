@@ -22,7 +22,7 @@ const assert = require('node:assert/strict');
         bug.update(.05,g);
         for(let i=0;i<100;i++)for(const shot of g.acids)if(!shot.dead)shot.update(.05,g);
         damage[kind]=hp-target.hp;g.acids=[];
-        if(!bug.flying||!bug.model.userData.anim)throw Error('Missing flying model');
+        if(!bug.flying||!bug.model.userData.swarm?.flyer)throw Error('Missing flying model');
       }
       g.level=7;g.zerglings=[];const hive=g.hives[0];hive.update(60,g);
       return {damage,early:wavePlan(6).some(s=>s.breed==='broodray'),unlocked:wavePlan(7).some(s=>s.breed==='broodray'),wraiths:wavePlan(5).filter(s=>s.breed==='skyhunter').length,scouted:scoutRound(7).threats.some(t=>t.id==='broodray'),hatched:g.zerglings.some(z=>z.breedId==='broodray')&&g.zerglings.some(z=>z.breedId==='skyhunter')};

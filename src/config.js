@@ -209,9 +209,9 @@ export const ZERG_INFO = {
   name: 'Ripper',
   faction: 'The Rift Brood',
   role: 'Melee Swarm Breeder',
-  hp: 37,
+  hp: 40,
   armor: 0,
-  damage: 6,
+  damage: 7,
   attackSpeed: 0.55,
   range: 0.95,
   speed: 2.4,
@@ -259,24 +259,24 @@ export const MAW = {
  */
 export const SKYMOTHER = {
   firstRound: 11, roundsPerExtra: 10, maxPerWave: 3, maxAlive: 3, arrive: 9, spacing: 8,
-  brood: 10, launchGap: 0.3, regrow: 3.5, altitude: 3.6, structureShare: 0.4, titanBonus: 6,
+  brood: 10, launchGap: 0.3, regrow: 7, altitude: 3.6, structureShare: 0.4, titanBonus: 6,
   boltGap: 2.2, boltSpeed: 9, boltSplash: 0.5, boltRadius: 1.5,
   matchFirstWave: 16, matchAlive: 1
 };
 export const BREEDS = {
-  skymother: { id: 'skymother', name: 'Skymother', role: 'Armoured Brood Carrier', flying: true, targetsAir: true, hp: 3000, armor: 7, damage: 56, attackSpeed: 2.2, range: 7.5, speed: 1.1, scale: 1.2, bounty: 40, ranged: true,
-    bio: 'A slow living carrier in heavy plate. Her bile cannon bursts across tight formations while she launches up to ten Talons at anything in reach, hunts Titans first, and grows a lost Talon back every 3.5 seconds. Kill her and the whole brood falls with her. Rifles barely scratch the armour, so use Yamato, armour-piercing Spectres and Atlas mechs.' },
-  talon: { id: 'talon', name: 'Talon', role: 'Skymother Brood', flying: true, targetsAir: true, hp: 55, armor: 0, damage: 8, attackSpeed: 1.3, range: 2.8, speed: 5.4, scale: 0.62, bounty: 0, ranged: true, projectile: 'spine',
+  skymother: { id: 'skymother', name: 'Skymother', role: 'Armoured Brood Carrier', flying: true, targetsAir: true, hp: 2400, armor: 6, damage: 48, attackSpeed: 2.2, range: 7.5, speed: 1.1, scale: 1.575, bounty: 40, ranged: true,
+    bio: 'A slow living carrier in heavy plate. Her bile cannon bursts across tight formations while she launches up to ten Talons at anything in reach, hunts Titans first, and grows a lost Talon back every 7 seconds. Kill her and the whole brood falls with her. Rifles barely scratch the armour, so use Yamato, armour-piercing Spectres and Atlas mechs.' },
+  talon: { id: 'talon', name: 'Talon', role: 'Skymother Brood', flying: true, targetsAir: true, hp: 66, armor: 0, damage: 10, attackSpeed: 1.3, range: 2.8, speed: 5.4, scale: 0.62, bounty: 0, ranged: true, projectile: 'spine',
     bio: 'A fast dart of chitin launched from a Skymother. It strikes ground and air alike. She grows more for as long as she lives, so shooting them earns nothing: go for the mother.' },
-  maw: { id: 'maw', name: 'Tunnel Maw', role: 'Burrowing Ambusher', hp: 240, armor: 2, damage: 0, attackSpeed: 1, range: 1.25, speed: 0, scale: 1.0, bounty: 6, melee: true, aggro: 0 },
-  ultralisk: { id: 'ultralisk', name: 'Behemoth', role: 'Armoured Siege Beast', hp: 1300, armor: 7, damage: 48, attackSpeed: 1.15, range: 1.65, speed: 1.6, scale: 1.5, bounty: 18, melee: true, aggro: 3.8 },
-  zergling: { id: 'zergling', name: 'Ripper', role: 'Melee Swarm', hp: 37, armor: 0, damage: 6, attackSpeed: 0.55, range: 0.95, speed: 2.4, scale: 1, bounty: 1, melee: true, aggro: 2.6 },
-  warrior:  { id: 'warrior', name: 'Brute', role: 'Armored Strain', hp: 150, armor: 3, damage: 12, attackSpeed: 0.9, range: 1.05, speed: 1.35, scale: 1.32, bounty: 3, melee: true, aggro: 2.2 },
-  hopper:   { id: 'hopper', name: 'Leaper', role: 'Wall Vaulter', hp: 55, armor: 0, damage: 7, attackSpeed: 0.65, range: 0.9, speed: 2.7, scale: 0.82, bounty: 2, melee: true, jump: true, aggro: 3 },
-  broodray: { id: 'broodray', name: 'Brood Ray', role: 'Armoured Acid Flyer', flying: true, targetsAir: true, hp: 220, armor: 3, damage: 18, attackSpeed: 1.65, range: 5.8, speed: 2.1, scale: 1.35, bounty: 7, ranged: true, projectile: 'acid', muzzle: [0.65, 0.2] },
-  skyhunter: { id: 'skyhunter', name: 'Wraith', role: 'Flying Assault', flying: true, targetsAir: true, hp: 100, armor: 1, damage: 10, attackSpeed: 1.15, range: 5.0, speed: 3.1, scale: 1.1, bounty: 4, ranged: true, projectile: 'spine', muzzle: [0.5, 0.3] },
-  needler:  { targetsAir: true, id: 'needler', name: 'Needler', role: 'Spine Launcher', hp: 76, armor: 1, damage: 10, attackSpeed: 1.1, range: 5.2, speed: 1.85, scale: 1, bounty: 3, ranged: true, projectile: 'spine', muzzle: [0.5, 0.36] },
-  tanker:   { id: 'tanker', name: 'Corroder', role: 'Acid Siege', hp: 276, armor: 1, damage: 18, attackSpeed: 1.7, range: 6.0, speed: 1.05, scale: 1.7, bounty: 5, ranged: true }
+  maw: { id: 'maw', name: 'Tunnel Maw', role: 'Burrowing Ambusher', hp: 288, armor: 2, damage: 0, attackSpeed: 1, range: 1.25, speed: 0, scale: 1.0, bounty: 6, melee: true, aggro: 0 },
+  ultralisk: { id: 'ultralisk', name: 'Behemoth', role: 'Armoured Siege Beast', hp: 1560, armor: 7, damage: 58, attackSpeed: 1.15, range: 1.65, speed: 1.6, scale: 1.25, bounty: 18, melee: true, aggro: 3.8 },
+  zergling: { id: 'zergling', name: 'Ripper', role: 'Melee Swarm', hp: 40, armor: 0, damage: 7, attackSpeed: 0.55, range: 0.95, speed: 2.4, scale: 1, bounty: 1, melee: true, aggro: 2.6 },
+  warrior:  { id: 'warrior', name: 'Brute', role: 'Armored Strain', hp: 180, armor: 4, damage: 14, attackSpeed: 0.9, range: 1.05, speed: 1.35, scale: 1.32, bounty: 3, melee: true, aggro: 2.2 },
+  hopper:   { id: 'hopper', name: 'Leaper', role: 'Wall Vaulter', hp: 66, armor: 0, damage: 8, attackSpeed: 0.65, range: 0.9, speed: 2.7, scale: 0.82, bounty: 2, melee: true, jump: true, aggro: 3 },
+  broodray: { id: 'broodray', name: 'Brood Ray', role: 'Armoured Acid Flyer', flying: true, targetsAir: true, hp: 264, armor: 3, damage: 22, attackSpeed: 1.65, range: 5.8, speed: 2.1, scale: 1.35, bounty: 7, ranged: true, projectile: 'acid', muzzle: [0.5, 0.28] },
+  skyhunter: { id: 'skyhunter', name: 'Wraith', role: 'Flying Assault', flying: true, targetsAir: true, hp: 120, armor: 1, damage: 12, attackSpeed: 1.15, range: 5.0, speed: 3.1, scale: 1.1, bounty: 4, ranged: true, projectile: 'spine', muzzle: [0.7, 0.14] },
+  needler:  { targetsAir: true, id: 'needler', name: 'Needler', role: 'Spine Launcher', hp: 91, armor: 1, damage: 12, attackSpeed: 1.1, range: 5.2, speed: 1.85, scale: 1, bounty: 3, ranged: true, projectile: 'spine', muzzle: [0.2, 0.75] },
+  tanker:   { id: 'tanker', name: 'Corroder', role: 'Acid Siege', hp: 331, armor: 1, damage: 22, attackSpeed: 1.7, range: 6.0, speed: 1.05, scale: 1.7, bounty: 5, ranged: true, muzzle: [0.56, 0.27] }
 };
 
 /*
@@ -324,41 +324,7 @@ export const MODEL_FILES = {
   },
   scv:      { file: 'assets/models/scv.glb',      fit: 'length', size: 0.7 },
   bunker:   { file: 'assets/models/bunker.glb',   fit: 'length', size: 1.0 },
-  zergling: { file: 'assets/models/zergling.glb', fit: 'length', size: 1.0 },
-  warrior:  { file: 'assets/models/warrior.glb',  fit: 'length', size: 1.0, fallback: 'zergling' },
-  hopper:   { file: 'assets/models/hopper.glb',   fit: 'length', size: 1.0, fallback: 'zergling' },
-  tanker:   { file: 'assets/models/tanker.glb',   fit: 'length', size: 1.0, fallback: 'zergling' },
-  /*
-   * Swarm beasts from files (sources in assets/CREDITS.md). `tint` repaints a material by name and
-   * `glow` lights one from within. One file can dress several kinds: the Hollow Queen is the
-   * Needler's spider in bone white, the Breacher and the World Eater share a body.
-   */
-  needler:  {
-    file: 'assets/models/needler.glb', fit: 'length', size: 1.5,
-    tint: { Material: 0x3a1f55, 'Material.001': 0xffa030 }, glow: { 'Material.001': 0xff8a1e }
-  },
-  ultralisk: {
-    file: 'assets/models/behemoth.glb', fit: 'length', size: 2.3,
-    tint: { Purple: 0x35204a, LightBrown: 0x7d4f8f, Brown: 0xe6d8b8 }
-  },
-  // Milestone bosses (`milestonePlan().model`); without the file a boss is an oversized Brute.
-  warden:   {
-    file: 'assets/models/warden.glb', fit: 'length', size: 1.5,
-    tint: { DarkBrown: 0x2a2f4a, LightBrown: 0x5a4a7a, Brown: 0x7a34e0 }, glow: { Brown: 0x7a2cff }, glowPower: 0.8
-  },
-  breacher: {
-    file: 'assets/models/tyrant.glb', fit: 'length', size: 1.6,
-    tint: { Green: 0x4a1a22, LightGreen: 0x8a5a4a, LightYellow: 0xf0e6c8, Black: 0x1a1014, Red: 0xff5a1e }, glow: { Red: 0xff5a1e }
-  },
-  queen:    {
-    file: 'assets/models/needler.glb', fit: 'length', size: 1.7,
-    tint: { Material: 0x9c8f7c, 'Material.001': 0xff2040 }, glow: { 'Material.001': 0xff2040 }
-  },
-  eater:    {
-    file: 'assets/models/tyrant.glb', fit: 'length', size: 1.6,
-    tint: { Green: 0x16141c, LightGreen: 0xff7a2a, LightYellow: 0xf0e6c8, Black: 0xff7a2a, Red: 0xffaa30 },
-    glow: { LightGreen: 0xff5a10, Black: 0xff5a10, Red: 0xffaa30 }
-  }
+  // Enemies are sculpted in src/brood.js. An entry here (and its file) would replace one.
 };
 
 /*
@@ -371,6 +337,8 @@ export const SCENERY_FILES = {
 };
 
 /* Units and bugs are drawn a bit larger than one tile so they read against the rock. */
+/** The largest army a player can field. The hero, the Patch Rig, walls and bunkers do not count. */
+export const UNIT_LIMIT = 50;
 export const UNIT_SCALE = 1.45;
 export const BUG_SCALE = 1.12;
 
@@ -389,7 +357,7 @@ export const baseUpgradeCost = level => BASE_UPGRADE.firstCost + level * BASE_UP
 export function applyBaseUpgrade(stats, level) {
   const factor = 1 + level * BASE_UPGRADE.bonus;
   stats.hp = Math.round(stats.hp * factor);
-  if (stats.damage != null) stats.damage *= factor;
+  if (stats.damage != null) stats.damage = Math.round(stats.damage * factor);   // damage is always a whole number
 }
 /* The plasma shield over the base: one tier every `every` research levels. Each tier is wider and holds
  * more. It only recharges once nothing under it has been hit for `regenDelay` seconds, at `regen` of its
@@ -400,43 +368,16 @@ export const plasmaRadius = tier => Math.min(PLASMA_SHIELD.maxRadius, PLASMA_SHI
 export const plasmaPool = tier => PLASMA_SHIELD.pool + (tier - 1) * PLASMA_SHIELD.poolStep;
 /* From research level `twinLevel` each rail of the cannon is its own laser with its own charge. */
 export const BASE_LASER = { chargeTime: 90, damage: 600, halfWidth: 0.8, duration: 1.1, twinLevel: 5 };
-export const HIVE_RAID = { duration: 60, evolutionInterval: 10, broodEvery: 2, broodBase: 2, broodPerEvolution: 2, broodCap: 12, hp: 300, hpPerLevel: 45, reward: 100, rewardPerLevel: 25, upgradeHp: 0.1 };
+export const HIVE_RAID = { duration: 60, evolutionInterval: 15, broodEvery: 2, broodBase: 2, broodPerEvolution: 2, broodCap: 12, hp: 300, hpPerLevel: 45, reward: 100, rewardPerLevel: 25, upgradeHp: 0.1 };
 /*
  * Every `evolutionInterval` seconds of battle a hive upgrades for free: `upgradeHp` of its starting
  * health is added to its maximum and its current health, so damage already dealt stays dealt.
- * In the endless stand every `broodEvery`th upgrade also hatches a brood (so once every 20 s).
+ * In the endless stand every `broodEvery`th upgrade also hatches a brood (so once every 30 s).
  * After `awake` seconds it strikes the nearest ground unit within `range`: a ring marks the spot and
  * thorns burst up `telegraph` seconds later, hitting ground units within `radius`.
  */
-export const HIVE_THORNS = { awake: 10, interval: 4.5, range: 9, telegraph: 0.9, radius: 0.9, damage: 20, damagePerUpgrade: 0.75, maxDamage: 40, growth: 0.03, growthCap: 20, growTime: 1.4 };
+export const HIVE_THORNS = { awake: 15, interval: 4.5, range: 9, telegraph: 0.9, radius: 0.9, damage: 20, damagePerUpgrade: 0.75, maxDamage: 40, growth: 0.03, growthCap: 20, growTime: 1.4 };
 export const thornDamage = upgrades => Math.min(HIVE_THORNS.maxDamage, Math.round(HIVE_THORNS.damage + upgrades * HIVE_THORNS.damagePerUpgrade));
-/*
- * The spells a hive learns if it is left alive, each at its `unlock`th free upgrade (one every 10 s,
- * so 40 s, 1:20 and 2 minutes of battle). They reach troops anywhere on the map, newest spell
- * first, then the others in turn. Every upgrade past the unlock adds `grow` to the damage up to `max`,
- * and shortens the wait between casts from `gap` to `minGap`. `quiet` is the breath between any two
- * casts, shared by all hives, so seven hives do not cast seven times as often. A match lasts far
- * longer than a round, so there the hives learn at `1 / matchSlow` of the pace, hit for `matchDamage`
- * of the damage and share the longer pause `matchQuiet`. Early armies are
- * small, so damage is also multiplied by `roundBase + roundStep` a round (or wave), up to `roundMax`.
- * - lightning: one bolt, warned by a ring for `telegraph` seconds.
- * - storm: a cloud that drifts after the troops and drops a bolt `every` so many seconds.
- * - blood: a pool; troops in it, and for `linger` seconds after, lose `damage` health a second
- *   through their armour. A Medic within `cure` tiles ends it once they are out of the pool.
- */
-export const HIVE_STORM = {
-  order: ['lightning', 'storm', 'blood'], gap: 14, gapStep: 0.4, minGap: 8, quiet: 5, matchSlow: 3, matchDamage: 0.2, matchQuiet: 14,
-  roundBase: 0.5, roundStep: 0.1, roundMax: 1.4,
-  lightning: { unlock: 4, telegraph: 1.1, radius: 1.1, damage: 30, grow: 2, max: 70 },
-  storm: { unlock: 8, telegraph: 1.4, radius: 3, seconds: 6, every: 0.75, warn: 0.5, splash: 0.7, speed: 0.9, sight: 8, damage: 20, grow: 1.5, max: 50 },
-  blood: { unlock: 12, telegraph: 1.6, radius: 2.6, seconds: 8, linger: 4, tick: 1, cure: 3, damage: 9, grow: 0.6, max: 24 }
-};
-export const hiveSpells = (upgrades, slow = 1) => HIVE_STORM.order.filter(kind => upgrades >= HIVE_STORM[kind].unlock * slow);
-export const hiveSpellPower = (kind, upgrades, level, slow = 1) => {
-  const s = HIVE_STORM[kind], round = Math.min(HIVE_STORM.roundMax, HIVE_STORM.roundBase + HIVE_STORM.roundStep * level);
-  return Math.min(s.max, s.damage + Math.max(0, upgrades / slow - s.unlock) * s.grow) * round;
-};
-export const hiveCastGap = (upgrades, slow = 1) => Math.max(HIVE_STORM.minGap, HIVE_STORM.gap - Math.max(0, upgrades / slow - HIVE_STORM.lightning.unlock) * HIVE_STORM.gapStep);
 /*
  * Skirmish: one continuous match on one map. A bigger wave leaves the hives every `waveGap`
  * seconds; destroying every hive wins. Hives are tougher than in the endless stand and hatch guards (at most once per `guardGap` seconds) when they are hit.
@@ -450,6 +391,7 @@ export const SKIRMISH = {
   sizes: [56, 72, 88, 104, 120],
   minSize: { 1: 56, 2: 56, 3: 72, 4: 72, 5: 88, 6: 88, 7: 104 },
   minMarch: 28,
+  vigour: 0.8,   // share of a bug's Endless health it brings to a match, where waves never pause
   /* The whole swarm grows with the number of hives sending it: 2 hives is the baseline. */
   swarmBase: 0.6, swarmPerHive: 0.2,
   /* How hard the swarm presses: seconds between waves, swarm size, hive health and growth. */
@@ -528,12 +470,14 @@ export const LEVELS = [
   { name: 'Final Gauntlet', radius: 1.4, path: [[1.5, 8.5], [6.5, 4.5], [6.5, 12.5], [12.5, 12.5], [12.5, 3.5], [18.5, 3.5], [18.5, 12.5], [24.5, 9.5]], blurb: 'Last canyon. Every strain is in the column. The ridge relay is at the end of the weave.' }
 ];
 
+// Share of a bug's own health added every round.
+export const HEALTH_GROWTH = 0.11;
 /**
  * The column for level n. Levels never end: every strain keeps growing in number and
  * toughness, new strains join as you go, and the column gets longer.
  */
 export function wavePlan(n) {
-  const hpScale = 1 + (n - 1) * 0.10;
+  const hpScale = 1 + (n - 1) * HEALTH_GROWTH;
   const speedScale = 1 + Math.min(0.3, (n - 1) * 0.015);
   const out = [];
   const add = (count, start, gap, breed) => {
@@ -579,7 +523,7 @@ export const EVOLUTION_RULES = {
 export function evolutionPower(rank) { return Math.log2(Math.max(1, rank)); }
 // Treasure bonuses stack for all current and future Troopers.
 export const TREASURE = [
-  { id: 'gun', name: 'Pulse Rifle Kit', effect: '+15% Trooper gun damage', apply: s => { s.damage *= 1.15; } },
+  { id: 'gun', name: 'Pulse Rifle Kit', effect: '+15% Trooper gun damage', apply: s => { s.damage = Math.round(s.damage * 1.15); } },
   { id: 'range', name: 'Targeting Scope', effect: '+0.5 Trooper range', apply: s => { s.range += 0.5; } },
   { id: 'fire', name: 'Rapid-fire Loader', effect: '+15% Trooper firing speed', apply: s => { s.attackSpeed /= 1.15; } },
   { id: 'speed', name: 'Servo Boosters', effect: '+10% Trooper movement speed', apply: s => { s.moveSpeed *= 1.1; } }
@@ -607,9 +551,9 @@ export function milestonePlan(level) {
     treasureMin: hard ? 2 : 1, treasureMax: hard ? 3 : 2,
     name: hard ? names[Math.min(tier - 1, 2)] : 'RIFT WARDEN',
     model: hard ? ['breacher', 'queen', 'eater'][Math.min(tier - 1, 2)] : 'warden',   // a kind in MODEL_FILES
-    hp: Math.round((1800 + (tier - 1) * 2800) * (hard ? 1 : 0.5)),
-    armor: (hard ? 3 : 1) + tier, damage: Math.round((22 + tier * 8) * (hard ? 1 : 0.65)),
-    scale: 2.1 + Math.min(tier, 5) * 0.25,
+    hp: Math.round((2250 + (tier - 1) * 3500) * (hard ? 1 : 0.5)),
+    armor: (hard ? 3 : 1) + tier, damage: Math.round((26 + tier * 10) * (hard ? 1 : 0.65)),
+    scale: 1.85 + Math.min(tier, 5) * 0.25,
     speed: 1.15 + Math.min(tier, 5) * 0.1,
     spellInterval: hard ? 10 : 14, spellTelegraph: 2,
     blindDuration: 5, silenceDuration: 3, spellRadius: 2.8,

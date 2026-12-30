@@ -105,7 +105,7 @@ export function chainLightning(tracer, game) {
     if (!next) break;
     visited.add(next);
     game.fx.lightning(previous, next);
-    next.takeDamage(tracer.damage * (R.chainDamage + R.chainDamageStep * evolutionPower(rank)), game,
+    next.takeDamage(Math.max(1, Math.round(tracer.damage * (R.chainDamage + R.chainDamageStep * evolutionPower(rank)))), game,
       Math.atan2(next.z - previous.z, next.x - previous.x));
     previous = next;
   }

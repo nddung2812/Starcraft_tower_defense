@@ -14,7 +14,7 @@ export function cleaveDefenders(unit, primary, game, angle) {
         (x,y)=>[CELL.ROCK,CELL.WALL,CELL.BUNKER].includes(game.grid.get(x,y)))) continue;
     }
     const breach = victim.kind==='wall'||victim.kind==='bunker';
-    victim.takeDamage(unit.damage*(breach?R.structureMultiplier:1),game,angle);
+    victim.takeDamage(Math.round(unit.damage*(breach?R.structureMultiplier:1)),game,angle);
   }
   let previous = null;
   for(let i=0;i<=8;i++) {

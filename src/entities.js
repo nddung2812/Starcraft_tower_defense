@@ -40,7 +40,8 @@ function angleLerp(a, b, t) {
   return a + d * t;
 }
 
-function mitigate(damage, armor) { return Math.max(1, damage - armor); }
+/** Damage is always dealt, and shown, in whole numbers. */
+function mitigate(damage, armor) { return Math.max(1, Math.round(damage - armor)); }
 
 function normAngle(a) { return ((a + Math.PI) % TAU + TAU) % TAU - Math.PI; }
 
@@ -202,7 +203,7 @@ export class Marine {
     return (this.stats.range + siege + (this.bunker ? BUNKER_WEAPONS.rangeBonus : 0)) * (this.blindT > 0 ? 0.5 : 1);
   }
 
-  get attackDamage() { return this.stats.damage * (this.bunker ? BUNKER_WEAPONS.damageMultiplier : 1) * (this.siegeReady ? this.spec.siegeMode.damage : 1); }
+  get attackDamage() { return Math.round(this.stats.damage * (this.bunker ? BUNKER_WEAPONS.damageMultiplier : 1) * (this.siegeReady ? this.spec.siegeMode.damage : 1)); }
 
   get maxHp() { return this.stats.hp; }
   get upgradeCost() { return this.tiers[this.tier].upgradeCost; }
@@ -857,7 +858,7 @@ export class Marine {
 
   takeDamage(amount, game, fromAngle) {
     if (game.hero?.shielded(this)) return;
-    if (game.plasma?.absorb(this, amount)) return;
+    if (game.plasma?.absorb(this, Math.round(amount))) return;
     if (this.downed) { this.finishDeath(game); return; }
     const dealt = mitigate(amount, this.stats.armor + (this.bunker ? 2 : 0));
     this.hp -= dealt;
@@ -956,6 +957,7 @@ export class Wall {
   }
 
   takeDamage(amount, game, fromAngle) {
+    amount = Math.round(amount);
     if (game.plasma?.absorb(this, amount)) return;
     game.alert(this);
     this.hp -= amount;
@@ -1053,7 +1055,7 @@ export class Hive {
 
   takeDamage(amount, game) {
     if (this.dead || !['wave', 'raid'].includes(game.state)) return;
-    this.hp = Math.max(0, this.hp - amount);
+    this.hp = Math.max(0, this.hp - Math.round(amount));
     if (this.hp > 0) { game.match?.hiveHit(this); return; }
     this.dead = true;
     // Its light stays in the scene at zero: changing the number of lights recompiles every shader mid-fight.
@@ -1225,6 +1227,7 @@ export class Core {
   }
 
   takeDamage(amount, game, fromAngle) {
+    amount = Math.round(amount);
     if (game.plasma?.absorb(this, amount)) return;
     game.alert(this);
     this.hp -= amount;
@@ -1283,7 +1286,7 @@ export class Zergling {
     this.obj.position.set(x, 0, z);
     this.model = makeModel(breedId);
     this.obj.add(this.model);
-    this.bar = new HealthBar(this.obj, 0.5 * this.scale, 0.07, breedId === 'ultralisk' ? 1.45 * this.scale : 0.55 + 0.35 * this.scale);
+    this.bar = new HealthBar(this.obj, 0.5 * this.scale, 0.07, 0.25 + (this.model.userData.height || 0.6) * this.scale);
   }
 
   update(dt, game) {
@@ -1293,7 +1296,14 @@ export class Zergling {
     if (this.dead) {
       this.deathT += dt;
       const k = Math.min(1, this.deathT / 0.8);
-      if (this.model.userData.anim) this.model.userData.anim('death', dt);
+      const rig = this.model.userData.swarm;
+      if (rig) {
+        // shot out of the air, or knocked over; legs curl, then it sinks into the ground
+        const fallen = Math.min(1, this.deathT / (this.scale > 1.8 ? 1.1 : 0.55)), sink = Math.max(0, this.deathT - 1.15) * 1.1 * this.scale;
+        rig.pose({ gait: this.gait, dead: fallen, time: game.time });
+        this.altitude = Math.max(this.flying ? game.heightAt?.(this.x, this.z) || 0 : 0, this.altitude - dt * (1.5 + this.deathT * 11));
+        this.obj.position.y = this.altitude - sink;
+      } else if (this.model.userData.anim) this.model.userData.anim('death', dt);
       else {
         this.model.rotation.z = k * 1.5;
         this.model.position.y = -k * 0.3;
@@ -1590,52 +1600,10 @@ export class Zergling {
       ud.anim(state, dt);
       return;
     }
-    if (ud.serpent) { this.animateSerpent(dt, game); return; }
     if (ud.swarm) {
       ud.swarm.pose({ gait: this.gait, run: this.moving ?? 0, swing: this.swing, air: !!this.air, time: game.time });
       return;
     }
-
-    const run = this.moving ?? 0;
-    const lift = this.air ? 0.15 : 1;
-    for (const hip of ud.legs) {
-      const ph = this.gait + hip.userData.phase;
-      hip.rotation.x = Math.sin(ph) * 0.55 * (0.2 + run) * lift;
-      hip.userData.knee.rotation.x = hip.userData.side * (0.35 + Math.max(0, Math.cos(ph)) * 0.45 * run);
-    }
-
-    ud.body.position.y = 0.28 + Math.abs(Math.sin(this.gait)) * 0.04 * run;
-    ud.body.rotation.z = Math.sin(this.gait) * 0.06 * run;
-
-    const sw = this.swing;
-    ud.blades.forEach((b) => {
-      const s = b.userData.side;
-      b.rotation.x = s * (0.7 + sw * 0.35);
-      b.rotation.z = -sw * 0.9;
-      b.position.x = 0.16 + sw * 0.06;
-    });
-
-    const sway = Math.sin(this.gait * 0.6) * 0.35 * (0.3 + run);
-    ud.tail.rotation.y = sway;
-    ud.tail2.rotation.y = sway * 0.8;
-    ud.tail.rotation.z = -0.25;
-  }
-
-  /** Needler: slither, sway while it waits, rear back and flare the quills on every shot. */
-  animateSerpent(dt, game) {
-    const ud = this.model.userData;
-    const run = this.moving ?? 0;
-    this.gait += dt * (2 + run * 9);
-    ud.tail.forEach((seg, i) => {
-      seg.rotation.y = Math.sin(this.gait - seg.userData.phase) * (0.18 + run * 0.32) * (i ? 1 : 0.5);
-    });
-    const sw = this.swing;
-    ud.torso.rotation.z = Math.sin(game.time * 1.7 + this.gait * 0.1) * 0.05 + sw * 0.32 - run * 0.12;
-    ud.torso.rotation.x = Math.sin(this.gait * 0.5) * 0.06 * (0.3 + run);
-    ud.head.rotation.z = -0.35 - sw * 0.25;
-    ud.crest.scale.set(1, 1 + sw * 0.25, 1 + sw * 0.6);
-    ud.sac.scale.setScalar(1 + sw * 0.5 + Math.sin(game.time * 6) * 0.05);
-    for (const a of ud.arms) a.rotation.z = Math.sin(game.time * 3 + a.userData.side) * 0.12 + sw * 0.4;
   }
 
   /** `quiet` skips the per-hit splatter, number and sound, for rapid area damage. */
@@ -1709,6 +1677,7 @@ export class Bunker {
   }
 
   takeDamage(amount, game, fromAngle) {
+    amount = Math.round(amount);
     if (game.plasma?.absorb(this, amount)) return;
     game.alert(this);
     this.hp -= amount;
@@ -1821,6 +1790,7 @@ export class Scv {
   }
 
   takeDamage(amount, game) {
+    amount = Math.round(amount);
     if (game.plasma?.absorb(this, amount)) return;
     game.alert(this);
     this.hp -= amount;

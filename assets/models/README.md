@@ -14,7 +14,7 @@ built-in shape. Reload the page; the browser console says which files were picke
 | `bunker.glb` | Bunker |
 | `zergling.glb` | Ripper (also used for the other bugs unless they have their own file) |
 | `warrior.glb`, `hopper.glb`, `tanker.glb` | The other ground strains (none shipped: they use the built-in insects) |
-| `needler.glb` | Needler, and the Hollow Queen boss in another colour |
+| `needler.glb` | Not loaded since Dec 30, 2026 (nor are the next three): Needler, and the Hollow Queen boss in another colour |
 | `behemoth.glb` | Behemoth |
 | `warden.glb` | Rift Warden boss |
 | `tyrant.glb` | The Breacher and the World Eater bosses |

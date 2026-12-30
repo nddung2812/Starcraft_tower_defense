@@ -54,7 +54,7 @@ const assert = require('node:assert/strict');
       };
       for (let i = 0; i < TREASURE.length; i++) grant('silver', i);
       grant('gold', 0);
-      check(near(marine.stats.damage, base.damage * 1.15 ** 2), 'Damage not applied/stacked immediately');
+      check(marine.stats.damage === Math.round(Math.round(base.damage * 1.15) * 1.15), 'Damage not applied/stacked immediately');
       check(marine.stats.range === base.range + .5 && near(marine.stats.attackSpeed, base.attackSpeed / 1.15), 'Range/fire bonus missing');
       check(near(marine.stats.moveSpeed, base.moveSpeed * 1.1) && marine.hp === marine.maxHp / 2, 'Speed/HP ratio wrong');
       check(tank.stats.damage === tankDamage, 'Marine reward changed tank');
@@ -63,7 +63,7 @@ const assert = require('node:assert/strict');
       const pos = [marine.x, marine.z]; marine.stepMove(.05,g);
       check(near(Math.hypot(marine.x-pos[0],marine.z-pos[1]),marine.stats.moveSpeed*.05), 'Movement boost unused');
       g.upgradeGunner(marine);
-      check(near(marine.stats.damage, MARINE_TIERS[1].damage * 1.15 ** 2), 'Promotion erased upgrades');
+      check(marine.stats.damage === Math.round(Math.round(MARINE_TIERS[1].damage * 1.15) * 1.15), 'Promotion erased upgrades');
       // Standard kill-based technology must remain after silver expires.
       const tech = ARMORY[0]; g.armory.push(tech);
       for (const unit of g.gunners) if (unit.spec.armory) unit.applyStats(g.marineUpgrades);

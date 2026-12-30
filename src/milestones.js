@@ -14,10 +14,10 @@ export class MilestoneBoss extends Zergling {
     this.armor = plan.armor;
     this.speed = plan.speed;
     this.scale = plan.scale;
-    // each boss has a body of its own (MODEL_FILES); a missing file leaves the oversized Brute
+    // each boss has a body of its own (brood.js)
     const body = plan.model ? makeModel(plan.model) : null;
     if (body) { this.obj.remove(this.model); this.model = body; this.obj.add(body); }
-    const tall = this.model.userData.height;   // only a model from a file knows its height
+    const tall = this.model.userData.height;
     const crown = new THREE.Mesh(
       new THREE.TorusGeometry(0.7, 0.065, 6, 32).rotateX(Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xff684b, transparent: true, opacity: 0.9 })

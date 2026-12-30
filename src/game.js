@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { indexSwarm } from './swarm.js';
-import { CELL, BUILD, ECON, ARMORY, UNITS, AIR_STRIKE, TREASURE, TREASURE_RULES, baseUpgradeCost, baseUpgradeTime, applyBaseUpgrade, HIVE_RAID, BASE_LASER, BASE_INCOME, incomeTier, incomeMinerals, wavePlan, STREAK, SUPPLY, unlockRound } from './config.js';
+import { UNIT_LIMIT, CELL, BUILD, ECON, ARMORY, UNITS, AIR_STRIKE, TREASURE, TREASURE_RULES, baseUpgradeCost, baseUpgradeTime, applyBaseUpgrade, HIVE_RAID, BASE_LASER, BASE_INCOME, incomeTier, incomeMinerals, wavePlan, STREAK, SUPPLY, unlockRound } from './config.js';
 import { Grid } from './grid.js';
 import { carveLevel, carveMatch, MAP_VERSION } from './levels.js';
 import { Marine, Zergling, Wall, Bunker, Scv, Core, Hive, Tracer, Shell, AirBomb, SupplyCrate } from './entities.js';
@@ -62,7 +62,6 @@ export class Game {
     this.impacts = null;     // the impacts layer installs the enemy hit effects here; without it hits show plain sparks
     this.skyfleet = null;    // the skymother layer installs the swarm's carrier here; without it she stays out of the wave
     this.thorns = null;      // the thorns layer installs the hives' ground attack and growing looks here
-    this.hivestorm = null;   // the hivestorm layer installs the spells of a hive left alive here: lightning, storms, poison
     this.baseTiers = null;   // the basetiers layer dresses the base for its research level here; looks only
     this.hero = null;        // the hero layer installs the commander's hero here; without it the army fights alone
     this.reset();
@@ -179,7 +178,6 @@ export class Game {
     this.minefield?.clear();
     this.groundFire?.clear();
     this.thorns?.clear();
-    this.hivestorm?.clear();
     this.impacts?.clear();
     this.streak = 0;
 
@@ -363,7 +361,15 @@ export class Game {
 
   canAfford(cost) { return this.minerals >= cost; }
 
+  /** Troops in the field, in bunkers and inside a Maw. The hero is not part of the count. */
+  get armySize() {
+    return this.gunners.filter(u => !u.dead && !u.isHero).length + this.zerglings.filter(z => z.meal && !z.meal.isHero).length;
+  }
+
+  get armyFull() { return this.armySize >= UNIT_LIMIT; }
+
   atUnitLimit(kind) {
+    if (UNITS[kind] && this.armyFull) return true;
     const limit = BUILD[kind]?.maxActive;
     return limit != null && this.gunners.filter(u => u.kind === kind && !u.dead).length >= limit;
   }
@@ -452,7 +458,7 @@ export class Game {
   /** Free Troopers form up at the defense line. They cost nothing, so they pay nothing back. */
   sendFreeTroopers(count) {
     const standing = this.gunners.filter(u => u.kind === 'marine' && (u.free || u.invested === 0) && !u.dead).length;
-    count = Math.min(count, BASE_INCOME.maxFree - standing);
+    count = Math.min(count, BASE_INCOME.maxFree - standing, UNIT_LIMIT - this.armySize);
     const anchor = this.deployAnchor() || this.grid.core, ax = Math.floor(anchor.x), ay = Math.floor(anchor.y);
     let sent = 0;
     for (let r = 0; r <= 8 && sent < count; r++) {
@@ -1185,7 +1191,6 @@ export class Game {
     this.minefield?.update(dt);
     this.groundFire?.update(dt);
     this.thorns?.update(dt);
-    this.hivestorm?.update(dt);
     this.impacts?.update(dt);
     this.plasma?.update(dt);
     this.baseTiers?.update(dt);
