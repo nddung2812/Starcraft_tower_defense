@@ -1,5 +1,7 @@
 /* The hero's toolbar button and gear screen. Loaded by the hero layer, so it leaves with it. */
 .btn--hero { position: relative; display: inline-flex; align-items: center; gap: 4px; color: #ffd98a; font-variant-numeric: tabular-nums; overflow: hidden; }
+/* Attribute points waiting to be spent. */
+.btn--hero.has-points::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #5ef08a; }
 .btn--hero.is-down { color: #ff8a7a; }
 .btn--hero i { position: absolute; left: 0; bottom: 0; height: 2px; background: #ffc24a; }
 /* Just above the ⋯ menu's breakpoint the toolbar is full, so everything closes up to make room for the button. */
@@ -10,66 +12,119 @@
   .hud .btn--hero { padding-inline: 4px; }
 }
 
-.hero-dialog { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 20px; color: #dfe7ec; }
+.hero-dialog { width: min(1080px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 18px 20px; color: #dfe7ec; }
 .hero-sheet__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .hero-sheet__head h2 { margin: 0; overflow-wrap: anywhere; color: #ffd98a; }
 .hero-sheet__level { margin: 2px 0 0; color: #9fb0ba; }
 
-.hero-xp { position: relative; height: 18px; margin: 12px 0; background: #0b1218; border: 1px solid #36434c; overflow: hidden; }
+.hero-xp { position: relative; height: 18px; margin: 10px 0; background: #0b1218; border: 1px solid #36434c; overflow: hidden; }
 .hero-xp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #a8731c, #ffc24a); }
 .hero-xp span { position: relative; display: block; text-align: center; font-size: 12px; line-height: 16px; color: #fff; text-shadow: 0 1px 2px #000; }
 
-.hero-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; }
-.hero-stats div { padding: 5px 8px; background: #0e161c; border: 1px solid #2a353d; }
-.hero-stats dt { font-size: 11px; color: #8fa1ac; }
-.hero-stats dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hero-dialog h3 { margin: 12px 0 6px; font-size: 13px; color: #9fb0ba; }
+.hero-dialog h3.is-up { color: #5ef08a; }
+.hero-board { display: grid; grid-template-columns: 236px minmax(0, 1fr) 306px; gap: 20px; align-items: start; }
+.hero-col > h3:first-child { margin-top: 0; }
+.hero-col { min-width: 0; }
 
-.hero-skills__title { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #8fa1ac; }
-.hero-skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
-.hero-skill { padding: 7px 9px; background: #0e161c; border: 1px solid #2a353d; }
-.hero-skill__head { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; }
-.hero-skill__head strong { color: #ffd98a; }
-.hero-skill__head span { color: #9fb0ba; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.hero-skill__head .is-up { color: #5ef08a; }
-.hero-skill p { margin: 4px 0; font-size: 12px; line-height: 1.35; }
-.hero-skill small { color: #8fa1ac; font-size: 11px; }
+/* Attributes and the stat list */
+.hero-attrs { display: grid; gap: 4px; }
+.hero-attr { display: grid; grid-template-columns: minmax(0, 1fr) auto 30px; gap: 8px; align-items: center; padding: 4px 4px 4px 8px; background: #0e161c; border: 1px solid #2a353d; }
+.hero-attr strong { display: block; font-size: 13px; color: #ffd98a; }
+.hero-attr small { display: block; font-size: 11px; line-height: 1.25; color: #9fb0ba; }
+.hero-attr b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.hero-attr b.is-up { color: #7db8ff; }
+.hero-attr__add { width: 30px; height: 30px; padding: 0; font: 700 18px/1 system-ui, sans-serif; color: #0b1218; background: #ffc24a; border: 0; cursor: pointer; }
+.hero-attr__add:disabled { color: #5d6b75; background: #1a242b; cursor: default; }
+.hero-link { justify-self: start; padding: 4px 0; font: inherit; font-size: 12px; color: #9fb0ba; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.hero-link:hover { color: #fff; }
+.hero-stats { display: grid; margin: 0; }
+.hero-stats div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; font-size: 13px; }
+.hero-stats div:nth-child(odd) { background: #0e161c; }
+.hero-stats dt { color: #9fb0ba; }
+.hero-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.hero-gear { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; }
-.hero-gear h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #8fa1ac; }
-.hero-worn { display: grid; grid-template-columns: repeat(4, 56px); gap: 8px; }
-.hero-slot { display: grid; gap: 3px; justify-items: center; font-size: 11px; color: #8fa1ac; }
-.hero-bag { display: grid; grid-template-columns: repeat(6, 44px); gap: 6px; }
+/* The worn gear, laid out on the body */
+.hero-worn { display: grid; grid-template-areas: '. helm relic' 'weapon armor blade' 'gloves boots ring'; grid-template-columns: repeat(3, 64px); justify-content: center; gap: 8px 26px; padding: 12px; border: 1px solid #2a353d; background: radial-gradient(ellipse 30% 48% at 50% 48%, #2c3d49, #0e161c 100%); }
+.hero-slot { display: grid; gap: 3px; justify-items: center; font-size: 11px; color: #9fb0ba; }
+.hero-slot--helm { grid-area: helm; } .hero-slot--relic { grid-area: relic; } .hero-slot--weapon { grid-area: weapon; }
+.hero-slot--armor { grid-area: armor; } .hero-slot--blade { grid-area: blade; } .hero-slot--gloves { grid-area: gloves; }
+.hero-slot--boots { grid-area: boots; } .hero-slot--ring { grid-area: ring; }
 
-.hero-item { --tone: #36434c; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--tone); background: #0e161c; border: 1px solid var(--tone); cursor: pointer; }
-.hero-slot .hero-item { width: 56px; height: 56px; }
-.hero-item svg { width: 60%; height: 60%; fill: currentColor; }
+.hero-bag { display: grid; grid-template-columns: repeat(6, 46px); gap: 6px; }
+.hero-item { --tone: #36434c; position: relative; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; color: var(--tone); background: #0e161c; border: 1px solid var(--tone); cursor: pointer; }
+.hero-slot .hero-item { width: 60px; height: 60px; }
+.hero-item svg { width: 58%; height: 58%; fill: currentColor; pointer-events: none; }
 .hero-item.is-empty { cursor: default; opacity: .55; }
 .hero-item.is-magic { --tone: #5aa8ff; }
 .hero-item.is-rare { --tone: #ffd24a; }
 .hero-item.is-legendary { --tone: #ff8a2a; box-shadow: inset 0 0 12px #ff8a2a55; }
-.hero-item[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 1px; }
-.hero-item:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.hero-item.is-forging { opacity: .4; }
+.hero-dialog [aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 1px; }
+.hero-dialog button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.hero-pips { position: absolute; left: 3px; bottom: 3px; display: flex; gap: 2px; pointer-events: none; }
+.hero-pips i { width: 7px; height: 7px; border-radius: 50%; background: #0b1218; border: 1px solid #aebbc4; }
 
-.hero-detail { min-height: 112px; margin-top: 14px; padding: 10px 12px; background: #0e161c; border: 1px solid #2a353d; }
+/* Gems */
+.hero-gems { display: flex; flex-wrap: wrap; gap: 6px; }
+.hero-gem { --tone: #fff; position: relative; display: grid; place-items: center; width: 46px; height: 46px; padding: 0 0 8px; color: var(--tone); background: #0e161c; border: 1px solid #36434c; cursor: pointer; }
+.hero-gem svg { width: 22px; height: 22px; fill: currentColor; pointer-events: none; }
+.hero-gem.can-merge { border-color: #5ef08a; }
+.hero-gem__rank { position: absolute; left: 3px; bottom: 1px; font-size: 7px; line-height: 10px; }
+.hero-gem__count { position: absolute; right: 3px; bottom: 1px; font-size: 11px; line-height: 12px; font-weight: 700; color: #fff; }
+
+.hero-forge { padding: 8px; background: #0e161c; border: 1px solid #2a353d; }
+.hero-forge__row { display: flex; align-items: center; gap: 6px; }
+.hero-forge__row .btn { margin-left: auto; }
+.hero-forge p { margin: 6px 0 0; }
+
+/* The card for whatever is selected */
+.hero-detail { min-height: 150px; margin-top: 10px; padding: 10px 12px; background: #0e161c; border: 1px solid #2a353d; }
 .hero-detail h3 { margin: 0; font-size: 16px; }
 .hero-detail h3.is-magic { color: #5aa8ff; }
 .hero-detail h3.is-rare { color: #ffd24a; }
 .hero-detail h3.is-legendary { color: #ff8a2a; }
+.hero-detail h4 { margin: 8px 0 2px; font-size: 12px; color: #9fb0ba; }
 .hero-detail p { margin: 4px 0; }
-.hero-detail__kind, .hero-detail__hint { color: #9fb0ba; font-size: 13px; }
-.hero-detail__mods { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
-.hero-detail__power { color: #ffb36a; font-size: 14px; }
-.hero-detail .is-up { color: #5ef08a; }
+.hero-dialog .hero-detail__kind, .hero-dialog .hero-detail__hint { color: #9fb0ba; font-size: 13px; line-height: 1.4; }
+.hero-detail__mods, .hero-detail__change { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
+.hero-detail__change { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 14px; margin: 0; font-size: 12px; }
+.hero-detail .hero-detail__power { color: #ffb36a; font-size: 14px; }
+.hero-detail .is-up, .hero-skill .is-up { color: #5ef08a; }
 .hero-detail .is-down { color: #ff8a7a; }
 .hero-detail__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.hero-sockets, .hero-sockets__choices { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.hero-sockets__choices { flex-basis: 100%; }
+.hero-sockets small { color: #9fb0ba; font-size: 12px; }
+.hero-socket { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 2px 8px; font: inherit; font-size: 12px; color: #9fb0ba; background: none; border: 1px dashed #55646e; }
+.hero-socket svg { width: 14px; height: 14px; fill: var(--tone); }
+button.hero-socket { color: #dfe7ec; border-style: solid; border-color: #36434c; cursor: pointer; }
+button.hero-socket:hover { border-color: var(--tone); }
 
-@media (max-width: 640px) {
+.hero-skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.hero-skill { padding: 7px 9px; background: #0e161c; border: 1px solid #2a353d; }
+.hero-skill__head { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; }
+.hero-skill__head strong { color: #ffd98a; }
+.hero-skill__head span { color: #9fb0ba; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hero-skill__head span.is-up { color: #5ef08a; }
+.hero-skill p { margin: 4px 0; font-size: 12px; line-height: 1.35; }
+.hero-skill small { color: #9fb0ba; font-size: 11px; }
+
+@media (max-width: 1020px) {
+  .hero-board { grid-template-columns: minmax(0, 1fr) 306px; }
+  .hero-col--sheet { grid-column: 1 / -1; order: 1; }
+  .hero-attrs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+}
+@media (max-width: 700px) {
   .hero-dialog { padding: 14px; }
   .hero-sheet__head { flex-direction: column-reverse; }
   .hero-sheet__head .btn { align-self: stretch; }
-  .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-board { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .hero-worn { gap: 8px 18px; }
+  .hero-bag { grid-template-columns: repeat(6, minmax(0, 46px)); justify-content: space-between; }
+  .hero-bag .hero-item { width: 100%; }
+  .hero-attrs { grid-template-columns: minmax(0, 1fr); }
+  .hero-stats { grid-template-columns: minmax(0, 1fr); }
   .hero-skills { grid-template-columns: minmax(0, 1fr); }
-  .hero-gear { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .hero-worn { grid-template-columns: repeat(4, minmax(0, 56px)); justify-content: space-between; }
-  .hero-bag { grid-template-columns: repeat(6, minmax(0, 44px)); justify-content: space-between; }
 }

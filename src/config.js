@@ -616,7 +616,16 @@ export const HERO = {
   perLevel: { hp: 0.12, damage: 0.1, haste: 0.01 }, armorEvery: 10,
   melee: { multiplier: 2, reach: 1.5 }, critMultiplier: 2, respawn: 15, introDelay: 10,
   xp: { perHp: 0.04, near: 9, far: 0.4, bossPerRound: 60, first: 40, curve: 1.6 },
-  bag: 12,
+  bag: 24,
+  /* Each level after the first pays `points` to spend. One point adds these amounts to the gear bonuses of the
+   * same name, so attributes and gear share one bucket and never multiply each other. */
+  points: 2,
+  attrs: {
+    might: { name: 'Might', text: '+1.5% damage', adds: { damage: 1.5 } },
+    agility: { name: 'Agility', text: '+0.6% attack speed, +0.2% critical', adds: { haste: 0.6, crit: 0.2 } },
+    vigor: { name: 'Vigor', text: '+2% health, +0.05 regeneration', adds: { hp: 2, regen: 0.05 } },
+    focus: { name: 'Focus', text: '+2% Blade Blast damage, +0.5% skill recharge', adds: { skill: 2, recharge: 0.5 } }
+  },
   /* Passive skills fire on their own in a fight. `cooldown` counts from the moment the effect ends. */
   skills: {
     blast: { name: 'Blade Blast', base: 100, perLevel: 10, cooldown: 15, range: DEADEYE_TIERS[0].range, radius: 2.4, speed: 17, shock: 0.6 },
@@ -648,32 +657,50 @@ MODEL_FILES.hero = {
  * least rare, and so is one item from the boss on each of the `rareRounds`.
  * An affix is worth `base` × (1 + boss round × `growth`), give or take 15%, up to its `cap`.
  */
+/*
+ * Boss loot. `gems` is how many gems a boss drops beside its items. A gem does one of three things, by where it is
+ * set: `arms` (rifle, blade), `guard` (worn armour) or `charm` (relic, ring). Its worth is the listed amount times
+ * `gemRanks[rank].power`. Ranks above `gemFindCap` never drop: they are only made, three gems into one.
+ */
 export const LOOT = {
-  drops: { medium: 2, hard: 3 }, rareRounds: [10, 20, 30, 40, 50], growth: 0.03, critCap: 60, leechCap: 20,
+  drops: { medium: 2, hard: 3 }, gems: { medium: 3, hard: 5 }, rareRounds: [10, 20, 30, 40, 50], growth: 0.03,
+  critCap: 60, leechCap: 20, rechargeCap: 60, luckCap: 100,
   odds: { medium: { magic: 55, rare: 35, legendary: 10 }, hard: { magic: 20, rare: 50, legendary: 30 } },
   rarity: {
     magic: { name: 'Magic', color: '#5aa8ff', mods: 1, scrapXp: 30 },
     rare: { name: 'Rare', color: '#ffd24a', mods: 2, scrapXp: 80 },
-    legendary: { name: 'Legendary', color: '#ff8a2a', mods: 2, scrapXp: 200 }
+    legendary: { name: 'Legendary', color: '#ff8a2a', mods: 3, scrapXp: 200 }
   },
+  /* `sockets` is the most an item of that slot can have. */
   slots: {
-    weapon: { name: 'Rifle', bases: ['Pulse Carbine', 'Rail Repeater', 'Ridge Rifle'] },
-    blade: { name: 'Blade', bases: ['Shock Cutlass', 'Chitin Cleaver', 'Mono Sabre'] },
-    armor: { name: 'Armor', bases: ['Impact Plate', 'Ridge Harness', 'Carapace Vest'] },
-    relic: { name: 'Relic', bases: ['Field Beacon', 'Brood Shard', 'Signal Charm'] }
+    weapon: { name: 'Rifle', group: 'arms', sockets: 2, bases: ['Pulse Carbine', 'Rail Repeater', 'Ridge Rifle'] },
+    blade: { name: 'Blade', group: 'arms', sockets: 2, bases: ['Shock Cutlass', 'Chitin Cleaver', 'Mono Sabre'] },
+    armor: { name: 'Armor', group: 'guard', sockets: 3, bases: ['Impact Plate', 'Ridge Harness', 'Carapace Vest'] },
+    relic: { name: 'Relic', group: 'charm', sockets: 1, bases: ['Field Beacon', 'Brood Shard', 'Signal Charm'] },
+    helm: { name: 'Helm', group: 'guard', sockets: 2, bases: ['Sentry Helm', 'Ridge Visor', 'Chitin Hood'] },
+    gloves: { name: 'Gloves', group: 'guard', sockets: 1, bases: ['Servo Grips', 'Impact Gauntlets', 'Trench Gloves'] },
+    boots: { name: 'Boots', group: 'guard', sockets: 1, bases: ['Mag Boots', 'Canyon Treads', 'Scout Greaves'] },
+    ring: { name: 'Ring', group: 'charm', sockets: 1, bases: ['Signet Band', 'Coil Ring', 'Brood Loop'] }
   },
   prefixes: { magic: ['Tempered', 'Honed', 'Sturdy'], rare: ['Veteran', 'Outpost', 'Warforged'] },
   affixes: {
-    damage: { label: '% damage', base: 12, cap: 45, slots: ['weapon', 'blade', 'relic'] },
-    haste: { label: '% attack speed', base: 8, cap: 30, slots: ['weapon', 'relic'] },
-    crit: { label: '% critical chance', base: 5, cap: 20, slots: ['weapon', 'blade', 'relic'] },
-    melee: { label: '% melee damage', base: 20, cap: 80, slots: ['blade'] },
-    range: { label: ' range', base: 0.4, cap: 1.5, step: 0.1, slots: ['weapon'] },
-    hp: { label: '% health', base: 14, cap: 50, slots: ['armor', 'relic'] },
-    armor: { label: ' armor', base: 1, cap: 4, slots: ['armor'] },
-    speed: { label: '% move speed', base: 6, cap: 20, slots: ['armor', 'relic'] },
-    leech: { label: '% life on melee hit', base: 3, cap: 10, slots: ['blade', 'relic'] },
-    regen: { label: ' health per second', base: 2, cap: 12, slots: ['armor'] }
+    damage: { label: '% damage', base: 12, cap: 45, slots: ['weapon', 'blade', 'relic', 'ring'] },
+    haste: { label: '% attack speed', base: 8, cap: 30, slots: ['weapon', 'relic', 'gloves'] },
+    crit: { label: '% critical chance', base: 5, cap: 20, slots: ['weapon', 'blade', 'relic', 'gloves', 'ring'] },
+    melee: { label: '% melee damage', base: 20, cap: 80, slots: ['blade', 'gloves'] },
+    range: { label: ' range', base: 0.4, cap: 1.5, step: 0.1, slots: ['weapon', 'helm'] },
+    hp: { label: '% health', base: 14, cap: 50, slots: ['armor', 'relic', 'helm', 'boots'] },
+    armor: { label: ' armor', base: 1, cap: 4, slots: ['armor', 'helm', 'gloves', 'boots'] },
+    speed: { label: '% move speed', base: 6, cap: 20, slots: ['armor', 'relic', 'boots'] },
+    leech: { label: '% life on melee hit', base: 3, cap: 10, slots: ['blade', 'relic', 'ring'] },
+    regen: { label: ' health per second', base: 2, cap: 12, slots: ['armor', 'helm'] },
+    skill: { label: '% Blade Blast damage', base: 15, cap: 60, slots: ['weapon', 'relic', 'ring'] },
+    recharge: { label: '% skill recharge', base: 6, cap: 20, slots: ['helm', 'relic', 'ring'] },
+    luck: { label: '% luck', base: 10, cap: 40, slots: ['helm', 'boots', 'ring'] },
+    might: { label: ' Might', base: 3, cap: 12, slots: ['armor', 'gloves', 'ring'] },
+    agility: { label: ' Agility', base: 3, cap: 12, slots: ['gloves', 'boots', 'ring'] },
+    vigor: { label: ' Vigor', base: 3, cap: 12, slots: ['armor', 'helm', 'boots'] },
+    focus: { label: ' Focus', base: 3, cap: 12, slots: ['helm', 'relic', 'ring'] }
   },
   legendaries: {
     storm: { slot: 'weapon', name: 'Stormcaller', text: 'Every 4th shot arcs lightning through 4 more enemies.', every: 4, hops: 4, radius: 4, damage: 1 },
@@ -683,6 +710,20 @@ export const LOOT = {
     aegis: { slot: 'armor', name: 'Aegis of the Last Ridge', text: 'Near death: a shockwave and 3 seconds of invulnerability. Ready every 40 seconds.', below: 0.3, seconds: 3, cooldown: 40, radius: 3, damage: 3 },
     static: { slot: 'armor', name: 'Static Mantle', text: 'Shocks nearby enemies every 5 seconds.', every: 5, radius: 2.6, damage: 1.5 },
     drone: { slot: 'relic', name: 'Ninth Watch Drone', text: 'A drone orbits you and fires at nearby enemies.', every: 0.7, range: 6, damage: 0.6 },
-    skyfall: { slot: 'relic', name: 'Skyfall Sigil', text: 'Every 20 kills nearby calls down an orbital strike.', kills: 20, bombs: 3, radius: 2.5, damage: 4 }
+    skyfall: { slot: 'relic', name: 'Skyfall Sigil', text: 'Every 20 kills nearby calls down an orbital strike.', kills: 20, bombs: 3, radius: 2.5, damage: 4 },
+    deadlight: { slot: 'helm', name: 'Deadlight Visor', text: 'Critical hits deal triple damage instead of double.', crit: 3 },
+    frenzy: { slot: 'gloves', name: 'Frenzy Grips', text: 'Each kill nearby adds 4% attack speed for 4 seconds, up to 40%.', each: 0.04, stacks: 10, seconds: 4 },
+    strider: { slot: 'boots', name: 'Ashwalker Treads', text: 'Take 40% less damage while moving.', taken: 0.6 },
+    watch: { slot: 'ring', name: 'Band of the Long Watch', text: 'Skills recharge 30% faster.', recharge: 30 }
+  },
+  gemFindCap: 3,
+  gemRanks: [{ name: 'Cracked', power: 1 }, { name: 'Rough', power: 1.6 }, { name: 'Cut', power: 2.4 }, { name: 'Brilliant', power: 3.4 }, { name: 'Perfect', power: 5 }],
+  gemKinds: {
+    ruby: { name: 'Ruby', color: '#ff4d5e', arms: ['damage', 4], guard: ['hp', 4], charm: ['might', 2] },
+    topaz: { name: 'Topaz', color: '#ffc83a', arms: ['crit', 1.5], guard: ['regen', 0.6], charm: ['luck', 6] },
+    emerald: { name: 'Emerald', color: '#3fe08a', arms: ['haste', 2.5], guard: ['speed', 2], charm: ['agility', 2] },
+    sapphire: { name: 'Sapphire', color: '#4f8dff', arms: ['skill', 8], guard: ['recharge', 2.5], charm: ['focus', 2] },
+    amethyst: { name: 'Amethyst', color: '#b86bff', arms: ['leech', 1], guard: ['vigor', 2], charm: ['hp', 4] },
+    onyx: { name: 'Onyx', color: '#c9d3dc', arms: ['melee', 6], guard: ['armor', 0.5], charm: ['damage', 3] }
   }
 };

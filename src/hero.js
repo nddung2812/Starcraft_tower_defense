@@ -9,8 +9,12 @@ import { Marine, AirBomb } from './entities.js';
 import { registerModel } from './assets.js';
 import { buildMarine } from './models.js';
 import { savedName } from './scores.js';
-import { addXp, equip, heroStats, readProfile, rollItem, scrap, stash, writeProfile, xpToNext } from './heroitems.js';
+import {
+  addGem, addXp, blastDamage, equip, forge, freePoints, gemName, heroStats, heroTotals, mergeGem, pullGem, readProfile,
+  resetPoints, rollGem, rollItem, scrap, setGem, spendPoint, stash, unequip, writeProfile, xpToNext
+} from './heroitems.js';
 import { HeroPanel } from './heropanel.js';
+import { LOOK_TIME, finish, finishSuit } from './herolook.js';
 
 const GOLD = 0xffc24a;
 const tone = rarity => new THREE.Color(LOOT.rarity[rarity]?.color || '#9fd8ff').getHex();
@@ -20,26 +24,45 @@ const girth = bug => bug.kind === 'hive' ? 1 : 0.3 * (bug.scale || 1);
 
 /* One set of geometry and materials for the hero's kit and every drop: never dispose or recolour them. */
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+/** Armour cut from a side-on outline ([x, y] points) with a chamfered edge, `depth` wide across Z. */
+const plate = (points, depth, chamfer = 0.009) => {
+  const inner = Math.max(0.002, depth - chamfer * 2);
+  return new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), {
+    depth: inner, steps: 1, bevelEnabled: true, bevelThickness: chamfer, bevelSize: chamfer, bevelOffset: -chamfer, bevelSegments: 1
+  }).translate(0, 0, -inner / 2);
+};
+/** A block with its edges cut back, so they catch the light. */
+const block = (w, h, d, x = 0, y = 0, z = 0, cut = 0.006) => plate([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], d, cut).translate(x, y, z);
+const CAPE_LONG = 1.02;
+/** Wide at the hem, gathered in folds at the collar, with a torn edge. */
 const capeCloth = () => {
-  const g = new THREE.PlaneGeometry(0.42, 0.8, 4, 8).translate(0, -0.4, 0).rotateY(Math.PI / 2), at = g.attributes.position;
+  const g = new THREE.PlaneGeometry(0.46, CAPE_LONG, 12, 12).translate(0, -CAPE_LONG / 2, 0).rotateY(Math.PI / 2), at = g.attributes.position;
   for (let i = 0; i < at.count; i++) {
-    const t = -at.getY(i) / 0.8;                      // 0 at the shoulders, 1 at the hem
-    at.setZ(i, at.getZ(i) * (1 + t * 0.5));
-    at.setX(i, -t * t * 0.14 + Math.cos(at.getZ(i) * 22) * 0.012 * t);
+    const t = -at.getY(i) / CAPE_LONG, side = at.getZ(i) / 0.23;     // t: 0 at the shoulders, 1 at the hem
+    at.setZ(i, at.getZ(i) * (1 + t * 0.85));
+    at.setX(i, -t * 0.12 - t * t * 0.16 + Math.cos(side * 9) * 0.035 * (0.35 + t) + side * side * 0.07);
+    if (t > 0.99) at.setY(i, at.getY(i) + Math.abs(Math.sin(side * 7.3 + 1)) * 0.11);
   }
   g.computeVertexNormals();
   return g;
 };
+const facets = g => { const flat = g.index ? g.toNonIndexed() : g; flat.computeVertexNormals(); return flat; };
 const shapes = {
-  receiver: box(0.3, 0.06, 0.05, 0.07), stock: box(0.13, 0.055, 0.04, -0.15, -0.01), mag: box(0.05, 0.1, 0.035, 0.1, -0.07),
-  barrel: new THREE.CylinderGeometry(0.014, 0.014, 0.28, 8).rotateZ(Math.PI / 2).translate(0.35, 0.008, 0),
-  brake: box(0.06, 0.036, 0.036, 0.5, 0.008), rail: box(0.24, 0.014, 0.056, 0.07, 0.034),
+  // The rifle: a long, angular body with a clear barrel, stock and magazine, so its outline says what it is.
+  receiver: plate([[-0.1, -0.03], [0.02, -0.045], [0.2, -0.03], [0.25, 0.01], [0.21, 0.045], [-0.02, 0.05], [-0.1, 0.03]], 0.06),
+  stock: plate([[-0.09, 0.025], [-0.09, -0.02], [-0.17, -0.035], [-0.26, -0.075], [-0.275, 0.02], [-0.18, 0.035]], 0.042),
+  mag: plate([[0.06, -0.03], [0.12, -0.03], [0.15, -0.14], [0.095, -0.15]], 0.036),
+  barrel: mergeGeometries([new THREE.CylinderGeometry(0.014, 0.014, 0.3, 8).rotateZ(Math.PI / 2).translate(0.36, 0.008, 0).toNonIndexed(), block(0.17, 0.034, 0.046, 0.3, -0.018), block(0.1, 0.03, 0.03, 0.06, 0.075)]),
+  brake: block(0.07, 0.042, 0.042, 0.5, 0.008), rail: block(0.24, 0.014, 0.068, 0.07, 0.03, 0, 0.003),
   coil: new THREE.TorusGeometry(0.026, 0.007, 6, 14).rotateY(Math.PI / 2),
-  hilt: box(0.13, 0.036, 0.036, -0.05), guard: box(0.026, 0.04, 0.17, 0.03),
-  edge: box(1, 0.016, 0.05, 0.5), glowEdge: box(1, 0.04, 0.09, 0.5),
-  cape: capeCloth(), collar: box(0.05, 0.035, 0.34, -0.1, 0.03),
-  pad: new THREE.SphereGeometry(0.1, 12, 8).scale(1.1, 0.72, 1), padRim: new THREE.TorusGeometry(0.095, 0.011, 6, 18).rotateX(Math.PI / 2),
-  fin: box(0.11, 0.05, 0.016, -0.01, 0.075), crest: new THREE.OctahedronGeometry(0.042, 0).scale(0.5, 1.2, 1),
+  hilt: block(0.15, 0.036, 0.036, -0.06), guard: plate([[0, -0.11], [0.03, -0.12], [0.045, 0], [0.03, 0.12], [0, 0.11], [0.012, 0]], 0.036).rotateX(Math.PI / 2),
+  edge: plate([[0, -0.03], [0.86, -0.038], [1, 0], [0.86, 0.038], [0, 0.03]], 0.018, 0.006).rotateX(Math.PI / 2), glowEdge: box(1, 0.04, 0.1, 0.5),
+  cape: capeCloth(), collar: block(0.07, 0.06, 0.38, -0.1, 0.03, 0, 0.012),
+  // Two layers of plate on each shoulder, broad enough to give the hero his shape from above.
+  pad: facets(new THREE.SphereGeometry(0.155, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(1.05, 0.8, 1)),
+  lame: facets(new THREE.CylinderGeometry(0.135, 0.165, 0.085, 8, 1, true).translate(0, -0.045, 0)),
+  padRim: new THREE.TorusGeometry(0.153, 0.011, 6, 8).rotateX(Math.PI / 2),
+  fin: plate([[-0.1, 0.05], [0.08, 0.06], [0.03, 0.17], [-0.12, 0.23]], 0.022), crest: new THREE.OctahedronGeometry(0.05, 0).scale(0.5, 1.2, 1),
   orb: new THREE.IcosahedronGeometry(0.09, 0),
   shockRing: new THREE.RingGeometry(0.88, 1, 56).rotateX(-Math.PI / 2),
   shockDisc: new THREE.CircleGeometry(1, 44).rotateX(-Math.PI / 2),
@@ -52,19 +75,26 @@ const shapes = {
   shield: new THREE.SphereGeometry(0.95, 18, 12),
   beam: new THREE.CylinderGeometry(0.1, 0.22, 5, 10, 1, true).translate(0, 2.5, 0),
   gem: new THREE.OctahedronGeometry(0.2, 0),
+  jewel: new THREE.CylinderGeometry(0.13, 0.02, 0.17, 6, 1).translate(0, 0.02, 0),
+  cuff: facets(new THREE.CylinderGeometry(0.06, 0.082, 0.17, 8)), greave: facets(new THREE.CylinderGeometry(0.085, 0.112, 0.26, 8)),
+  helmFin: plate([[-0.2, -0.02], [0.13, 0], [0.13, 0.03], [0, 0.085], [-0.2, 0.1], [-0.27, 0.06], [-0.25, 0.0]], 0.026), helmEdge: plate([[0.13, 0.03], [0.135, 0.04], [0, 0.1], [-0.21, 0.116], [-0.2, 0.1], [0, 0.085]], 0.03, 0.004), band: new THREE.TorusGeometry(0.045, 0.012, 6, 14).rotateX(Math.PI / 2),
   halo: new THREE.RingGeometry(0.38, 0.48, 28).rotateX(-Math.PI / 2)
 };
-const GUNMETAL = new THREE.MeshStandardMaterial({ color: 0x20262f, metalness: 0.75, roughness: 0.38 });
-const STEEL = new THREE.MeshStandardMaterial({ color: 0xb4bec8, metalness: 0.85, roughness: 0.28 });
-const GILT = new THREE.MeshStandardMaterial({ color: 0xf2bb3e, metalness: 0.9, roughness: 0.3, emissive: 0x3a2400 });
-const CAPE = new THREE.MeshStandardMaterial({ color: 0xa3121f, roughness: 0.72, side: THREE.DoubleSide, emissive: 0x240205 });
+const GUNMETAL = finish({ color: 0x20262f, metalness: 0.85, roughness: 0.36, detail: 3, grime: 0.5, dust: 0.3 });
+const STEEL = finish({ color: 0xb4bec8, metalness: 1, roughness: 0.22, detail: 3, bump: 0.25, grime: 0.35, dust: 0.1 });
+const GILT = finish({ color: 0xffb83e, metalness: 0.88, roughness: 0.27, detail: 2.6, bump: 0.35, grime: 0.4, dust: 0.3, rim: 0.35, emissive: 0x2c1700 });
+const CAPE = finish({ color: 0x7d0d18, metalness: 0, roughness: 0.88, surface: 'cloth', detail: 4.5, bump: 0.6, grime: 0.55, dust: 0.85, rim: 0.35, sway: true, side: THREE.DoubleSide });
 
 /* How each part sits on the suit's bones: these turn a bone's axes back to the hero's own (+X forward, +Y up). */
 const SEATS = {
   WristR: { turn: [0.0471, 0.0756, 0.625, 0.7755], at: [0.3, 0.9, 0.2] },
   Chest: { turn: [-0.0414, -0.7044, 0.0398, 0.7075], at: [0.05, 0.9, 0] },
   ShoulderR: { turn: [0.2245, -0.7946, -0.4105, -0.387], at: [0.05, 0.92, 0.2] },
-  ShoulderL: { turn: [0.4202, 0.3797, -0.2001, 0.7995], at: [0.05, 0.92, -0.2] }
+  ShoulderL: { turn: [0.4202, 0.3797, -0.2001, 0.7995], at: [0.05, 0.92, -0.2] },
+  Head: { turn: [0.0356, 0.7045, -0.0341, -0.708], at: [0, 1.1, 0] },
+  // Cuffs ring the limb, so these keep the bone's own axes: +Y runs along it.
+  LowerArmR: { turn: [0, 0, 0, 1], at: [0.1, 0.7, 0.2] }, LowerArmL: { turn: [0, 0, 0, 1], at: [0.1, 0.7, -0.2] },
+  LowerLegR: { turn: [0, 0, 0, 1], at: [0, 0.2, 0.1] }, LowerLegL: { turn: [0, 0, 0, 1], at: [0, 0.2, -0.1] }
 };
 const SWING = 0.42;   // seconds the energy blade stays lit for one strike
 const PLATE_Y = 1.42;
@@ -82,13 +112,6 @@ const ROBOT_ARMOUR = new THREE.MeshStandardMaterial({ vertexColors: true, metaln
 const ROBOT_GLOW = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 const BEAM_BOLT = new THREE.MeshBasicMaterial({ color: 0xa8f6ff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
 
-/** Armour cut from a side-on outline ([x, y] points) with a chamfered edge, `depth` wide across Z. */
-const plate = (points, depth, chamfer = 0.009) => {
-  const inner = Math.max(0.002, depth - chamfer * 2);
-  return new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), {
-    depth: inner, steps: 1, bevelEnabled: true, bevelThickness: chamfer, bevelSize: chamfer, bevelOffset: -chamfer, bevelSegments: 1
-  }).translate(0, 0, -inner / 2);
-};
 /** The same, cut from a front-on outline ([z, y] points) and `depth` thick along X. */
 const facing = (points, depth, chamfer) => plate(points, depth, chamfer).rotateY(-Math.PI / 2);
 const rod = (radius, length, sides = 10) => new THREE.CylinderGeometry(radius, radius, length, sides).rotateZ(Math.PI / 2);
@@ -389,6 +412,8 @@ export class Hero extends Marine {
     this.staticT = 0;
     this.aegisCd = 0;
     this.shieldT = 0;
+    this.frenzy = 0;
+    this.frenzyT = 0;
     // While the blade is out, the suit plays its sword strike over whatever else it was doing.
     const play = this.model.userData.anim;
     if (play) this.model.userData.anim = (state, dt) => play(this.swing > 0 && state !== 'death' ? 'attack' : state, dt);
@@ -407,6 +432,7 @@ export class Hero extends Marine {
     this.orbit = new THREE.Group();
     this.orbit.position.y = 1.22;
     this.obj.add(this.slashMark, this.aura, this.shieldBall, this.orbit);
+    finishSuit(this.model);
     this.dress();
   }
 
@@ -453,7 +479,8 @@ export class Hero extends Marine {
   fire(game) {
     const t = this.target;
     if (this.silenceT > 0 || !game.isEnemy(t)) return;
-    this.strike = Math.random() * 100 < this.gear.crit ? HERO.critMultiplier : 1;
+    this.strike = Math.random() * 100 < this.gear.crit
+      ? this.gear.powers.has('deadlight') ? LOOT.legendaries.deadlight.crit : HERO.critMultiplier : 1;
     if (this.robotT > 0) {
       // Both rifles, one shot each: a bright bolt along a beam that fades behind it.
       for (const tip of this.robot.userData.tips) {
@@ -540,6 +567,7 @@ export class Hero extends Marine {
 
   takeDamage(amount, game, fromAngle) {
     if (this.shieldT > 0) return;
+    if (this.driving && this.gear.powers.has('strider')) amount *= LOOT.legendaries.strider.taken;
     const aegis = LOOT.legendaries.aegis;
     if (this.gear.powers.has('aegis') && this.aegisCd <= 0 && !this.downed && !this.dead
       && this.hp - Math.max(1, amount - this.stats.armor) < this.maxHp * aegis.below) {
@@ -645,7 +673,18 @@ export class Hero extends Marine {
     }
   }
 
+  /** Frenzy Grips: a kill nearby feeds the trigger for a few seconds. */
+  feedFrenzy() {
+    const spec = LOOT.legendaries.frenzy;
+    if (!this.gear.powers.has('frenzy')) return;
+    this.frenzy = Math.min(spec.stacks, this.frenzy + 1);
+    this.frenzyT = spec.seconds;
+  }
+
   update(dt, game) {
+    this.frenzyT = Math.max(0, this.frenzyT - dt);
+    if (this.frenzyT <= 0) this.frenzy = 0;
+    if (this.frenzy && this.cooldown > 0) this.cooldown -= dt * this.frenzy * LOOT.legendaries.frenzy.each;
     super.update(dt, game);
     const up = !this.dead && !this.downed;
     this.aura.visible = up && this.aura.userData.on;
@@ -695,6 +734,7 @@ export class Hero extends Marine {
       this.slashMark.material.opacity = Math.sin(p * Math.PI) * 0.85;
       this.handBlade.scale.x = Math.min(1, p * 5);    // the beam snaps out of the hilt
     } else this.slashMark.visible = false;
+    LOOK_TIME.value = game.time;
     const flap = (this.driving ? -0.55 : -0.08) + Math.sin(game.time * (this.driving ? 9 : 2.6)) * (this.driving ? 0.09 : 0.04);
     this.capeMesh.rotation.z += (flap - this.capeMesh.rotation.z) * Math.min(1, dt * 7);
     this.orbit.rotation.y += dt * 2.2;
@@ -745,7 +785,7 @@ export class Hero extends Marine {
     const gun = worn.weapon, rail = gun ? tone(gun.rarity) : 0x3fe8ff;
     const hand = this.seat('WristR'), rifle = this.rifle = new THREE.Group();
     rifle.position.set(0.04, 0.02, 0);
-    rifle.scale.setScalar(1.2);
+    rifle.scale.setScalar(1.45);
     for (const part of [shapes.receiver, shapes.stock, shapes.mag]) rifle.add(new THREE.Mesh(part, GUNMETAL));
     rifle.add(new THREE.Mesh(shapes.barrel, STEEL), new THREE.Mesh(shapes.brake, GILT), new THREE.Mesh(shapes.rail, glow(rail)));
     const coils = gun ? { magic: 1, rare: 2, legendary: 3 }[gun.rarity] : 0;
@@ -761,7 +801,7 @@ export class Hero extends Marine {
 
     // The blade: sheathed across the back, lit in the hand for each strike. Better steel is longer and brighter.
     const steel = worn.blade, edge = steel ? tone(steel.rarity) : 0x3fe8ff;
-    const length = steel ? { magic: 0.68, rare: 0.78, legendary: 0.92 }[steel.rarity] : 0.58;
+    const length = steel ? { magic: 0.86, rare: 0.96, legendary: 1.1 }[steel.rarity] : 0.76;
     this.handBlade = this.sword(edge, length, true);
     this.handBlade.position.set(0.05, 0.02, 0);
     this.handBlade.visible = false;
@@ -786,16 +826,38 @@ export class Hero extends Marine {
     const plate = worn.armor ? glow(tone(worn.armor.rarity)) : GUNMETAL;
     for (const [bone, side] of [['ShoulderR', 1], ['ShoulderL', -1]]) {
       const mount = this.seat(bone), pad = new THREE.Group();
-      pad.position.set(0, 0.03, side * 0.05);
+      pad.position.set(0, 0.03, side * 0.07);
+      pad.rotation.x = side * 0.22;
       const rim = new THREE.Mesh(shapes.padRim, plate);
       rim.position.y = -0.012;
-      pad.add(new THREE.Mesh(shapes.pad, GILT), rim, new THREE.Mesh(shapes.fin, GUNMETAL));
+      pad.add(new THREE.Mesh(shapes.pad, GILT), new THREE.Mesh(shapes.lame, GUNMETAL), rim, new THREE.Mesh(shapes.fin, GILT));
       mount.add(pad);
     }
     if (worn.armor) {
       const crest = new THREE.Mesh(shapes.crest, plate);
       crest.position.set(0.125, -0.03, 0);
       chest.add(crest);
+    }
+
+    if (worn.helm) {
+      const lit = glow(tone(worn.helm.rarity)), head = this.seat('Head'), fin = new THREE.Mesh(shapes.helmFin, GILT), edge = new THREE.Mesh(shapes.helmEdge, lit);
+      fin.position.set(0.02, 0.29, 0);
+      edge.position.copy(fin.position);
+      head.add(fin, edge);
+    }
+    for (const [slot, shape, along, bones] of [['gloves', shapes.cuff, 0.17, ['LowerArmR', 'LowerArmL']], ['boots', shapes.greave, 0.36, ['LowerLegR', 'LowerLegL']]]) {
+      if (!worn[slot]) continue;
+      for (const bone of bones) {
+        const plate = new THREE.Mesh(shape, GUNMETAL), edge = new THREE.Mesh(shape, glow(tone(worn[slot].rarity)));
+        plate.position.y = edge.position.y = along;
+        edge.scale.set(1.07, 0.14, 1.07);              // the same plate squashed to a lit band around its middle
+        this.seat(bone).add(plate, edge);
+      }
+    }
+    if (worn.ring) {                                   // a band on the glove, too small to see from orbit but there in the portrait
+      const band = new THREE.Mesh(shapes.band, glow(tone(worn.ring.rarity)));
+      band.position.y = 0.27;
+      this.seat('LowerArmL').add(band);
     }
 
     if (worn.relic) {
@@ -805,6 +867,7 @@ export class Hero extends Marine {
       this.orbit.add(mesh);
       if (drone) this.droneMesh = mesh;
     }
+    for (const mount of this.seats) mount.traverse(o => { if (o.isMesh) o.castShadow = !o.material.transparent; });
     this.aura.userData.on = Object.values(worn).some(i => i?.rarity === 'legendary');
   }
 }
@@ -813,16 +876,19 @@ export class Hero extends Marine {
 /*  LOOT ON THE GROUND                                                 */
 /* ------------------------------------------------------------------ */
 
+/** Something on the ground: an item, or a gem when `gem` is given instead. */
 class Drop {
-  constructor(item, from, to) {
+  constructor({ item = null, gem = null }, from, to) {
     this.item = item;
+    this.jewel = gem;
     this.from = from;
     this.x = to.x; this.z = to.z;
     this.t = 0;
-    const color = tone(item.rarity);
+    const color = this.color = gem ? new THREE.Color(LOOT.gemKinds[gem.kind].color).getHex() : tone(item.rarity);
     this.obj = new THREE.Group();
-    this.gem = new THREE.Mesh(shapes.gem, glow(color));
+    this.gem = new THREE.Mesh(gem ? shapes.jewel : shapes.gem, glow(color));
     this.beam = new THREE.Mesh(shapes.beam, soft(color, 0.3));
+    if (gem) this.beam.scale.set(0.6, 0.4, 0.6);       // items stand out from the gems around them
     const halo = new THREE.Mesh(shapes.halo, soft(color, 0.8));
     halo.position.y = 0.04;
     this.obj.add(this.gem, this.beam, halo);
@@ -989,7 +1055,10 @@ export class HeroCorps {
     if (g.level === 1 && g.kills === 0) this.cd = { blast: 0, shield: 0, robot: 0 };
   }
 
-  blastDamage() { return HERO.skills.blast.base + HERO.skills.blast.perLevel * this.profile.level; }
+  blastDamage() { return blastDamage(this.profile, heroTotals(this.profile)); }
+
+  /** How fast skill timers run: 1, and more with Focus and recharge gear. */
+  get pace() { return 1 + (this.present ? this.unit.gear.recharge : 0) / 100; }
 
   shielded(unit) { return this.guards.has(unit); }
 
@@ -1003,12 +1072,13 @@ export class HeroCorps {
   /** Called every tick: timers run, and each skill that is ready goes off when the fight calls for it. */
   tickSkills(dt) {
     const g = this.game, cd = this.cd, u = this.unit, skills = HERO.skills;
-    cd.blast = Math.max(0, cd.blast - dt);
+    const wound = dt * this.pace;
+    cd.blast = Math.max(0, cd.blast - wound);
     if (this.guardT > 0) {
       this.guardT -= dt;
       if (this.guardT <= 0) { this.guardT = 1e-9; this.dropShields(); }
-    } else cd.shield = Math.max(0, cd.shield - dt);
-    if (!(u?.robotT > 0)) cd.robot = Math.max(0, cd.robot - dt);
+    } else cd.shield = Math.max(0, cd.shield - wound);
+    if (!(u?.robotT > 0)) cd.robot = Math.max(0, cd.robot - wound);
     for (const [unit, mesh] of this.guards) {
       if (unit.dead || unit.bunker || !g.gunners.includes(unit)) { unit.obj.remove(mesh); this.guards.delete(unit); }
       else mesh.scale.setScalar((mesh.userData.size || 1) * (1 + Math.sin(g.time * 7) * 0.03));
@@ -1143,12 +1213,12 @@ export class HeroCorps {
 
   /** What the gear screen says about each skill right now. */
   skillSheet() {
-    const { blast, shield, robot } = HERO.skills, cd = this.cd, wait = t => `Ready in ${Math.ceil(t)}s`;
+    const { blast, shield, robot } = HERO.skills, cd = this.cd, pace = this.pace, wait = t => `Ready in ${Math.ceil(t / pace)}s`, resets = skill => Number((skill.cooldown / pace).toFixed(1));
     const flying = this.unit?.robotT > 0;
     return [
-      { name: blast.name, text: `The blade hurls a blast up to ${blast.range} tiles that deals ${this.blastDamage()} damage to ground enemies within ${blast.radius} tiles of where it lands.`, every: blast.cooldown, state: cd.blast > 0 ? wait(cd.blast) : 'Ready' },
-      { name: shield.name, text: `Allied units within ${shield.radius} tiles take no damage for ${shield.seconds} seconds.`, every: shield.cooldown, state: this.guardT > 0 ? `Active ${Math.ceil(this.guardT)}s` : cd.shield > 0 ? wait(cd.shield) : 'Ready' },
-      { name: robot.name, text: `Becomes a winged robot for ${robot.seconds} seconds: 50% bigger, flying, twin guns, and 50% more speed, attack speed and damage.`, every: robot.cooldown, state: flying ? `Active ${Math.ceil(this.unit.robotT)}s` : cd.robot > 0 ? wait(cd.robot) : 'Ready' }
+      { name: blast.name, text: `The blade hurls a blast up to ${blast.range} tiles that deals ${this.blastDamage()} damage to ground enemies within ${blast.radius} tiles of where it lands.`, every: resets(blast), state: cd.blast > 0 ? wait(cd.blast) : 'Ready' },
+      { name: shield.name, text: `Allied units within ${shield.radius} tiles take no damage for ${shield.seconds} seconds.`, every: resets(shield), state: this.guardT > 0 ? `Active ${Math.ceil(this.guardT)}s` : cd.shield > 0 ? wait(cd.shield) : 'Ready' },
+      { name: robot.name, text: `Becomes a winged robot for ${robot.seconds} seconds: 50% bigger, flying, twin guns, and 50% more speed, attack speed and damage.`, every: resets(robot), state: flying ? `Active ${Math.ceil(this.unit.robotT)}s` : cd.robot > 0 ? wait(cd.robot) : 'Ready' }
     ];
   }
 
@@ -1162,6 +1232,7 @@ export class HeroCorps {
     let xp = Math.max(1, (bug.maxHp || 0) * spec.perHp) * (close ? 1 : spec.far);
     if (bug.isBoss) xp = Math.max(1, (bug.maxHp || 0) * spec.perHp) + spec.bossPerRound * this.game.level;
     this.gain(xp);
+    if (close) u.feedFrenzy();
     if (close && u.gear.powers.has('skyfall') && ++this.nearKills >= LOOT.legendaries.skyfall.kills) {
       this.nearKills = 0;
       this.skyfall(bug);
@@ -1193,7 +1264,7 @@ export class HeroCorps {
     this.save();
     this.paintPlate();
     g.sfx.upgrade();
-    this.ui.toast(`${this.name} reached level ${level}`, 'More health and damage, and fully healed.', 'unlock');
+    this.ui.toast(`${this.name} reached level ${level}`, `Fully healed. ${freePoints(this.profile)} attribute points to spend (Shift+C).`, 'unlock');
     if (!this.present) return;
     u.applyStats();
     u.hp = u.maxHp;
@@ -1228,6 +1299,23 @@ export class HeroCorps {
     return xp;
   }
 
+  /** The gear screen's other actions. Each returns whether it did anything. */
+  apply(done, sound = 'ui') {
+    if (!done) { this.game.sfx.deny(); return done; }
+    this.refit();
+    this.syncHud();
+    this.game.sfx[sound]?.();
+    return done;
+  }
+
+  takeOff(id) { return this.apply(unequip(this.profile, id)); }
+  spend(attr) { return this.apply(spendPoint(this.profile, attr)); }
+  respec() { resetPoints(this.profile); return this.apply(true); }
+  socket(id, gem, at) { return this.apply(setGem(this.profile, id, gem, at), 'pickup'); }
+  unsocket(id, at) { return this.apply(pullGem(this.profile, id, at)); }
+  merge(gem) { return this.apply(mergeGem(this.profile, gem), 'upgrade'); }
+  forge(ids) { return this.apply(forge(this.profile, ids), 'upgrade'); }
+
   bossFell(round) {
     const g = this.game, boss = g.assault.boss, plan = g.assault.plan;
     // Save & quit replays a round: its boss pays out once per run.
@@ -1236,37 +1324,51 @@ export class HeroCorps {
     looted.push(paid);
     if (looted.length > 40) looted.shift();
     const from = { x: boss?.x ?? g.core.x, z: boss?.z ?? g.core.z };
-    const count = plan?.hard ? LOOT.drops.hard : LOOT.drops.medium;
-    const used = new Set();
-    for (let i = 0; i < count; i++) {
+    const size = plan?.hard ? 'hard' : 'medium', luck = heroTotals(this.profile).luck, loot = [];
+    for (let i = 0; i < LOOT.drops[size]; i++) {
       // The first item a hero ever finds, and one item from each boss on a `rareRounds` round, is at least rare.
       const floor = i === 0 && (this.profile.found === 0 || LOOT.rareRounds.includes(round)) ? 'rare' : null;
-      const item = rollItem(round, { hard: !!plan?.hard, floor });
-      const a = (i / count) * Math.PI * 2, tx = Math.floor(from.x + Math.cos(a) * 1.6), ty = Math.floor(from.z + Math.sin(a) * 1.6);
-      const spot = g.grid.nearestOpen(tx, ty, 4, used);
+      loot.push({ item: rollItem(round, { hard: !!plan?.hard, floor, luck }) });
+    }
+    for (let i = 0; i < LOOT.gems[size]; i++) loot.push({ gem: rollGem(round, { hard: !!plan?.hard, luck }) });
+    const used = new Set();
+    loot.forEach((what, i) => {
+      const a = (i / loot.length) * Math.PI * 2, reach = what.gem ? 2.4 : 1.6;
+      const spot = g.grid.nearestOpen(Math.floor(from.x + Math.cos(a) * reach), Math.floor(from.z + Math.sin(a) * reach), 4, used);
       if (spot) used.add(g.grid.idx(spot.x, spot.y));
-      const drop = new Drop(item, from, spot ? { x: spot.x + 0.5, z: spot.y + 0.5 } : from);
+      const drop = new Drop(what, from, spot ? { x: spot.x + 0.5, z: spot.y + 0.5 } : from);
       this.drops.push(drop);
       g.world.add(drop.obj);
-    }
+    });
     g.sfx.drop();
   }
 
-  collect(drop) {
-    const g = this.game, item = drop.item, rarity = LOOT.rarity[item.rarity];
+  collect(drop, quiet = false) {
+    const g = this.game, item = drop.item;
     this.drops = this.drops.filter(d => d !== drop);
     g.world.remove(drop.obj);
-    const { equipped, scrapped } = stash(this.profile, item);
-    if (scrapped) this.gain(LOOT.rarity[scrapped.rarity].scrapXp);
-    if (equipped) this.refit(); else this.save();
-    g.fx.ring({ x: drop.x, z: drop.z }, 1.4, tone(item.rarity));
+    if (drop.jewel) {
+      addGem(this.profile, drop.jewel);
+      this.save();
+      if (!quiet) this.ui.toast(gemName(drop.jewel), 'Set it in a socket, or merge three into a better one. Shift+C.', 'unlock');
+    } else {
+      const { equipped, scrapped } = stash(this.profile, item);
+      if (scrapped) this.gain(LOOT.rarity[scrapped.rarity].scrapXp);
+      if (equipped) this.refit(); else this.save();
+      if (!quiet) this.ui.toast(`${LOOT.rarity[item.rarity].name}: ${item.name}`, equipped ? 'Equipped.' : scrapped === item ? 'Bag full, scrapped for XP.' : 'In the bag. Shift+C to wear it.', 'unlock');
+    }
+    if (quiet) return;
+    g.fx.ring({ x: drop.x, z: drop.z }, 1.4, drop.color);
     g.sfx.pickup();
-    this.ui.toast(`${rarity.name}: ${item.name}`, equipped ? 'Equipped.' : scrapped === item ? 'Bag full, scrapped for XP.' : 'In the bag. Shift+C to wear it.', 'unlock');
   }
 
-  /** Nothing is ever lost: whatever is still on the ground when the fight ends goes in the bag. */
+  /** Nothing is ever lost: whatever is still on the ground when the fight ends is picked up, with one message for all of it. */
   collectAll() {
-    for (const drop of this.drops.slice()) this.collect(drop);
+    if (!this.drops.length) return;
+    const items = this.drops.filter(d => d.item).length, gems = this.drops.length - items, count = (n, word) => n ? [`${n} ${word}${n > 1 ? 's' : ''}`] : [];
+    for (const drop of this.drops.slice()) this.collect(drop, true);
+    this.game.sfx.pickup();
+    this.ui.toast(`Loot: ${[...count(items, 'item'), ...count(gems, 'gem')].join(', ')}`, 'Collected from the field. Shift+C opens your gear.', 'unlock');
   }
 
   /** A click on a drop picks it up. Returns true so the click selects nothing else. */
@@ -1327,18 +1429,19 @@ export class HeroCorps {
   }
 
   syncHud() {
-    const p = this.profile, g = this.game, away = this.respawnT > 0;
+    const p = this.profile, g = this.game, away = this.respawnT > 0, points = freePoints(p);
     const text = away ? `★ ${Math.ceil(this.respawnT)}s` : `★ ${p.level}`;
     const full = p.level >= HERO.maxLevel ? 100 : Math.min(100, p.xp / xpToNext(p.level) * 100);
-    const state = `${text}|${full.toFixed(0)}|${g.ended}|${!!g.pendingEvolution}`;
+    const state = `${text}|${full.toFixed(0)}|${g.ended}|${!!g.pendingEvolution}|${points}`;
     if (state === this.shownHud) return;
     this.shownHud = state;
     this.buttonText.textContent = text;
     this.buttonXp.style.width = `${full}%`;
     this.button.classList.toggle('is-down', away);
+    this.button.classList.toggle('has-points', points > 0);
     this.button.disabled = g.ended || !!g.pendingEvolution;
-    this.button.title = `${this.name} · Level ${p.level}. Gear and stats (Shift+C). Select hero (Shift+W).`;
-    this.button.setAttribute('aria-label', `Hero, level ${p.level}. Open gear and stats`);
+    this.button.title = `${this.name} · Level ${p.level}.${points ? ` ${points} attribute points to spend.` : ''} Gear and stats (Shift+C). Select hero (Shift+W).`;
+    this.button.setAttribute('aria-label', `Hero, level ${p.level}.${points ? ` ${points} attribute points to spend.` : ''} Open gear and stats`);
   }
 }
 

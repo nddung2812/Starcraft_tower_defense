@@ -7,6 +7,7 @@ const SHOTS = process.env.HERO_SHOTS || require('node:os').tmpdir();
 
 async function open(context) {
   const page = await context.newPage();
+  page.setDefaultTimeout(8000);
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   await page.addInitScript(() => { window.requestAnimationFrame = () => 1; });
@@ -84,12 +85,13 @@ const start = async page => {
       // ---- bosses drop loot; rounds 10-50 always include a rare ----
       p.found = 5; p.bag = []; for (const s of items.SLOTS) p.worn[s] = null;
       const realRandom = Math.random;
-      const rolled = {};
+      const rolled = {}, gems = {};
       Math.random = () => 0;                     // every roll lands on the lowest rarity
       for (const round of [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]) {
         g.assault.plan = milestonePlan(round); g.assault.boss = { x: u.x + 3, z: u.z };
         corps.bossFell(round);
-        rolled[round] = corps.drops.map(d => d.item.rarity);
+        rolled[round] = corps.drops.filter(d => d.item).map(d => d.item.rarity);
+        gems[round] = corps.drops.filter(d => d.jewel).length;
         for (const d of corps.drops) g.world.remove(d.obj);
         corps.drops = [];
       }
@@ -97,6 +99,7 @@ const start = async page => {
       for (const round of LOOT.rareRounds) check(rolled[round].filter(r => r === 'rare').length === 1 && rolled[round].length === 3, `Round ${round} boss drops a rare: ${rolled[round]}`);
       for (const round of [5, 15, 25, 35, 45, 55, 60]) check(!rolled[round].includes('rare'), `Round ${round} has no guaranteed rare: ${rolled[round]}`);
       check(rolled[5].length === LOOT.drops.medium && rolled[60].length === LOOT.drops.hard, 'Drop counts follow the boss');
+      check(gems[5] === LOOT.gems.medium && gems[60] === LOOT.gems.hard, 'Gems drop beside the items');
       out.rolled = rolled;
       p.found = 0;
       Math.random = () => 0;
@@ -113,15 +116,20 @@ const start = async page => {
       second.t = 1; second.x = u.x + 40; second.z = u.z;
       check(corps.grabLoot({ x: second.x, z: second.z }) && !corps.drops.includes(second), 'A click collects a drop');
       g.assault.boss = { x: u.x + 3, z: u.z }; corps.bossFell(5);
-      check(corps.drops.length === 2, 'Fresh drops on the ground');
+      const jewel = corps.drops.find(d => d.jewel), pouch = () => Object.values(p.gems).flat().reduce((a, b) => a + b, 0), had = pouch();
+      jewel.t = 1; jewel.x = u.x + 0.3; jewel.z = u.z;
+      corps.update(0.05);
+      check(!corps.drops.includes(jewel) && pouch() === had + 1 && p.gems[jewel.jewel.kind][jewel.jewel.rank] > 0, 'Walking onto a gem puts it in the pouch');
+      const lying = corps.drops.filter(d => d.jewel).length;
       corps.collectAll();
-      check(corps.drops.length === 0, 'Leftovers go in the bag');
+      check(corps.drops.length === 0 && pouch() === had + 1 + lying, 'Leftovers are all picked up');
+      check(/^Loot: \d+ items?, \d+ gems?$/.test(document.querySelector('.toast strong, .toast b, .toast')?.textContent.match(/Loot: \d+ items?, \d+ gems?/)?.[0] || ''), 'One message covers the lot');
 
       // ---- gear changes the numbers and swaps cleanly ----
       p.bag = []; for (const s of items.SLOTS) p.worn[s] = null;
       corps.refit();
       const plain = u.stats.damage;
-      const make = (slot, rarity, mods, power = null, id = slot + rarity) => ({ id, slot, rarity, power, round: 10, name: id, mods });
+      const make = (slot, rarity, mods, power = null, id = slot + rarity) => ({ id, slot, rarity, power, round: 10, name: id, mods, sockets: [] });
       const old = make('weapon', 'magic', { damage: 10 }), better = make('weapon', 'rare', { damage: 40 });
       items.stash(p, old); items.stash(p, better);
       check(p.worn.weapon === old && p.bag[0] === better, 'A second item waits in the bag');
@@ -170,7 +178,32 @@ const start = async page => {
       clearBugs(); wearOnly(legend('skyfall')); corps.nearKills = LOOT.legendaries.skyfall.kills - 1;
       const bombs = g.bombs.length; corps.killed(bug(u.x + 1, u.z, 'zergling', 10));
       check(g.bombs.length === bombs + LOOT.legendaries.skyfall.bombs, 'Skyfall Sigil calls a strike');
+      clearBugs(); wearOnly(make('ring', 'rare', { crit: 100 }), legend('deadlight')); u.gear.crit = 100;
+      const crit = bug(u.x + 1, u.z), oneBlow = Math.round(u.stats.damage * LOOT.legendaries.deadlight.crit);
+      u.target = crit; u.fire(g);
+      check(crit.maxHp - crit.hp === Math.round(oneBlow * HERO.melee.multiplier), `Deadlight Visor triples a critical hit, got ${crit.maxHp - crit.hp}`);
+      clearBugs(); wearOnly(legend('frenzy')); u.frenzy = 0;
+      for (let i = 0; i < 14; i++) corps.killed(bug(u.x + 1, u.z, 'zergling', 10));
+      check(u.frenzy === LOOT.legendaries.frenzy.stacks, 'Frenzy Grips stack up to their limit');
+      clearBugs(); u.target = null; u.cooldown = 1; u.update(0.1, g);
+      check(Math.abs(u.cooldown - (1 - 0.1 * 1.4)) < 1e-6 || u.cooldown <= 0.1, 'and speed the trigger');
+      for (let i = 0; i < LOOT.legendaries.frenzy.seconds * 20 + 2; i++) u.update(0.05, g);
+      check(u.frenzy === 0, 'and wear off');
+      wearOnly(legend('strider')); u.hp = u.maxHp;
+      const blow = () => { const before = u.hp; u.takeDamage(20, g, 0); const lost = before - u.hp; u.hp = u.maxHp; return lost; };
+      const still = blow(); u.driving = true; const moving = blow(); u.driving = false;
+      check(still === 20 - u.stats.armor && moving === 12 - u.stats.armor, `Ashwalker Treads soften blows on the move: ${still}, ${moving}`);
+      wearOnly(legend('watch'));
+      corps.cd = { blast: 10, shield: 10, robot: 10 }; g.state = 'build'; corps.tickSkills(1); g.state = 'wave';
+      check(['blast', 'shield', 'robot'].every(k => Math.abs(corps.cd[k] - 8.7) < 1e-6), 'Band of the Long Watch recharges skills 30% faster');
+      corps.cd = { blast: 1e9, shield: 1e9, robot: 1e9 };
+      wearOnly(...items.SLOTS.map(slot => ({ ...make(slot, 'rare', {}), sockets: [null] })));
+      check(u.seats.length === 10, 'Every slot dresses the suit');
       clearBugs(); wearOnly();
+
+      // ---- a boss already paid for is remembered between visits ----
+      corps.save();
+      check(p.looted.length > 0 && items.readProfile().looted.length === p.looted.length, 'Paid bosses are saved');
 
       // ---- passive skills: blade blast, plasma shield, War Robot ----
       const skills = HERO.skills, tick = (seconds, step = () => corps.tickSkills(0.05)) => { for (let i = 0; i < Math.round(seconds * 20); i++) step(); };
@@ -266,9 +299,12 @@ const start = async page => {
     await page.evaluate(async () => {
       const g = game, p = g.hero.profile;
       g.state = 'wave'; g.paused = false; g.queue = [{ at: 1e9, breed: 'zergling', hpScale: 1, speedScale: 1 }];
-      p.bag = [{ id: 'b1', slot: 'weapon', rarity: 'legendary', power: 'storm', round: 20, name: 'Stormcaller', mods: { damage: 22, crit: 8 } },
-        { id: 'b2', slot: 'armor', rarity: 'rare', power: null, round: 10, name: 'Outpost Ridge Harness', mods: { hp: 20, armor: 2 } }];
-      p.worn.blade = { id: 'w1', slot: 'blade', rarity: 'rare', power: null, round: 10, name: 'Veteran Mono Sabre', mods: { melee: 30, leech: 4 } };
+      p.bag = [{ id: 'b1', slot: 'weapon', rarity: 'legendary', power: 'storm', round: 20, name: 'Stormcaller', mods: { damage: 22, crit: 8 }, sockets: [null, null] },
+        { id: 'b2', slot: 'armor', rarity: 'rare', power: null, round: 10, name: 'Outpost Ridge Harness', mods: { hp: 20, armor: 2 }, sockets: [null] },
+        ...['m1', 'm2', 'm3'].map(id => ({ id, slot: 'ring', rarity: 'magic', power: null, round: 10, name: 'Honed Coil Ring', mods: { luck: 9 }, sockets: [] }))];
+      p.gems = Object.fromEntries(Object.keys(p.gems).map(k => [k, [0, 0, 0, 0, 0]]));
+      p.gems.ruby = [4, 1, 0, 0, 0]; p.gems.topaz = [1, 0, 0, 0, 0];
+      p.worn.blade = { id: 'w1', slot: 'blade', rarity: 'rare', power: null, round: 10, name: 'Veteran Mono Sabre', mods: { melee: 30, leech: 4 }, sockets: [] };
       g.hero.refit();
     });
     await page.keyboard.press('Shift+C');
@@ -278,6 +314,41 @@ const start = async page => {
     await page.getByRole('button', { name: 'Wear', exact: true }).click();
     assert.equal(await page.evaluate(() => game.hero.profile.worn.weapon?.id), 'b1', 'Wear puts the item on');
     assert.equal(await page.evaluate(() => game.hero.unit.gear.powers.has('storm')), true, 'The unit gains the power');
+    // Gems: set the best ruby, take it out again, merge three into one, and drag one in.
+    const pouch = () => page.evaluate(() => game.hero.profile.gems.ruby.join());
+    const held = () => page.evaluate(() => game.hero.profile.worn.weapon.sockets.map(g => g && `${g.kind}:${g.rank}`).join());
+    await page.getByRole('button', { name: /^Set Rough Ruby/ }).click();
+    assert.equal(await held(), 'ruby:1,', 'A gem goes in the first open socket');
+    const hot = await page.evaluate(() => game.hero.unit.stats.damage);
+    await page.getByRole('button', { name: /^Take out Rough Ruby/ }).click();
+    assert.equal(await held(), ',');
+    assert.ok(await page.evaluate(() => game.hero.unit.stats.damage) < hot, 'The gem was adding damage');
+    await page.locator('[data-gem="ruby:0"]').click();
+    await page.getByRole('button', { name: 'Merge 3 into 1 Rough Ruby' }).click();
+    assert.equal(await pouch(), '1,2,0,0,0', 'Three gems merge into one better');
+    await page.locator('[data-gem="ruby:1"]').dragTo(page.locator('[data-slot="weapon"] .hero-item'));
+    assert.equal(await held(), 'ruby:1,', 'A gem can be dragged onto an item');
+    // The forge: shift-click two rings, drag the third, make a rare.
+    await page.locator('[data-item="m1"]').click({ modifiers: ['Shift'] });
+    await page.locator('[data-item="m2"]').click({ modifiers: ['Shift'] });
+    assert.equal(await page.locator('[data-act="forge"]').isDisabled(), true, 'Two items are not enough');
+    await page.locator('[data-item="b2"]').click({ modifiers: ['Shift'] });
+    assert.equal(await page.locator('[data-act="unanvil"]').count(), 2, 'Another rarity does not fit');
+    await page.locator('[data-item="m3"]').dragTo(page.locator('#heroForge'));
+    await page.locator('[data-act="forge"]').click();
+    const forged = await page.evaluate(() => game.hero.profile.bag.map(i => `${i.slot}:${i.rarity}`));
+    assert.deepEqual(forged, ['armor:rare', 'ring:rare'], 'Three magic rings become one rare ring');
+    // Wear by dragging, take off by button, then spend a point.
+    await page.locator('[data-item="b2"]').dragTo(page.locator('[data-slot="armor"]'));
+    assert.equal(await page.evaluate(() => game.hero.profile.worn.armor?.id), 'b2', 'Dragging onto the slot wears it');
+    await page.getByRole('button', { name: 'Take off' }).click();
+    assert.equal(await page.evaluate(() => game.hero.profile.worn.armor), null);
+    await page.getByRole('button', { name: 'Wear', exact: true }).click();
+    const life = await page.evaluate(() => game.hero.unit.maxHp);
+    await page.getByRole('button', { name: /^Add a point to Vigor/ }).click();
+    assert.ok(await page.evaluate(() => game.hero.unit.maxHp) > life, 'Vigor adds health');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.key), 'attr:vigor', 'Focus stays on the button for the next point');
+    await page.locator('.hero-bag [data-item]').first().click();
     await page.screenshot({ path: `${SHOTS}/hero-panel-1440.png` });
     await page.setViewportSize({ width: 390, height: 844 });
     const fit = await page.locator('#heroDialog').evaluate(d => ({ w: d.getBoundingClientRect().width, scroll: d.scrollWidth - d.clientWidth }));
@@ -323,6 +394,6 @@ const start = async page => {
     assert.deepEqual(without.errors, []);
     await bare.close();
 
-    console.log('PASS: Trooper start, gun and double melee, XP and levels, boss loot with rares on rounds 10-50, gear, all 8 legendaries, rounds, death, gear screen, saves, missing layer');
+    console.log('PASS: Trooper start, gun and double melee, XP and levels, boss loot with rares on rounds 10-50, gear, all 12 legendaries, gems, sockets, forge, attributes, rounds, death, gear screen, saves, missing layer');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

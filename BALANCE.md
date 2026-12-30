@@ -509,7 +509,35 @@ One free soldier named after the commander. Levels and gear are saved in the bro
 - **Drops.** Medium bosses drop 2 items and hard bosses 3, walked over or clicked; leftovers go to the bag when the fight ends.
   Odds are 55/35/10 (medium) and 20/50/30 (hard) for magic/rare/legendary.
 - **Guaranteed rares.** The bosses on rounds 10, 20, 30, 40 and 50 each drop at least one rare item, and so does a hero's very first find.
-- **Slots.** Rifle, Blade, Armor and Relic, each with two legendaries:
+- **Gems.** Medium bosses also drop 3 gems and hard bosses 5. A gem's rank is one step per 15 rounds, with a 25% chance of one better (two chances from a hard boss).
+- **Attributes (Dec 30, 2026).** Every level after the first pays 2 points, and all of them can be taken back for free at any time.
+  Attributes, gear and gems add into the same percentages; they never multiply each other.
+
+| Attribute | One point adds |
+|---|---|
+| Might | 1.5% damage |
+| Agility | 0.6% attack speed, 0.2% critical chance |
+| Vigor | 2% health, 0.05 health per second |
+| Focus | 2% Blade Blast damage, 0.5% skill recharge |
+
+- **Slots.** Eight: Rifle, Blade, Armor, Relic, Helm, Gloves, Boots and Ring. Magic, rare and legendary items carry 1, 2 and 3 bonuses. The bag holds 24.
+- **Sockets.** Up to 3 in Armor, 2 in a Rifle, Blade or Helm, 1 elsewhere. A legendary has all of them. Gems come out again for free,
+  and go back to the pouch when an item is scrapped or forged.
+- **Gem ranks.** Cracked, Rough, Cut, Brilliant and Perfect are worth 1, 1.6, 2.4, 3.4 and 5 times the amount below. Three of one gem merge into the next rank. Perfect gems never drop.
+
+| Gem | Rifle, Blade | Armor, Helm, Gloves, Boots | Relic, Ring |
+|---|---|---|---|
+| Ruby | 4% damage | 4% health | 2 Might |
+| Topaz | 1.5% critical | 0.6 health per second | 6% luck |
+| Emerald | 2.5% attack speed | 2% move speed | 2 Agility |
+| Sapphire | 8% Blade Blast damage | 2.5% skill recharge | 2 Focus |
+| Amethyst | 1% life on melee hit | 2 Vigor | 4% health |
+| Onyx | 6% melee damage | 0.5 armor | 3% damage |
+
+- **Forge.** Three bag items of one rarity make one of the next, from the highest of their rounds. Three of the same kind keep that kind;
+  otherwise it is one of the three. Three legendaries make another legendary, with a different power when that slot has one.
+- **Luck** raises the odds of rare and legendary items and of better gems. Caps: critical 60%, life on hit 20%, skill recharge 60%, luck 100%.
+- **Legendaries:**
 
 | Legendary | Slot | Power |
 |---|---|---|
@@ -521,6 +549,10 @@ One free soldier named after the commander. Levels and gear are saved in the bro
 | Static Mantle | Armor | Shocks nearby enemies every 5 s |
 | Ninth Watch Drone | Relic | An orbiting drone fires at nearby enemies |
 | Skyfall Sigil | Relic | Every 20 nearby kills calls an orbital strike |
+| Deadlight Visor | Helm | Critical hits deal triple damage |
+| Frenzy Grips | Gloves | Each nearby kill adds 4% attack speed for 4 s, up to 40% |
+| Ashwalker Treads | Boots | 40% less damage taken while moving |
+| Band of the Long Watch | Ring | Skills recharge 30% faster |
 
 ## Skymother and Talons (Nov 19, 2026)
 
