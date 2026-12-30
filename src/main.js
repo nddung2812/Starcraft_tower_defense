@@ -1447,5 +1447,8 @@ layer('opening', async () => {
   return opening.installOpening({ game, stage, ui, canvas, intro, isTouch: () => touch.touchScreen(extras.touch) });
 });
 
+// Developer tuning panel for the look: only with ?tune in the address, so players never download it.
+if (new URLSearchParams(location.search).has('tune')) layer('tune', async () => (await import('./tune.js')).installTune(game, stage));
+
 // Pressed before the game had finished loading: index.html kept the click, so honour it now.
 if (window.earlyStart) document.getElementById('introForm').requestSubmit(window.earlyStart);
