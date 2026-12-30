@@ -225,9 +225,41 @@ export function sheetRows(profile, baseLevel = 0) {
   ].map(([label, value, show]) => ({ label, value, show }));
 }
 
+/** The gems of `from` move into the open sockets of `to`; what does not fit stays where it is. */
+function carryGems(from, to) {
+  from?.sockets.forEach((gem, i) => {
+    const at = to.sockets.indexOf(null);
+    if (!gem || at < 0) return;
+    to.sockets[at] = gem;
+    from.sockets[i] = null;
+  });
+}
+
+/** The profile as it would be with `item` worn, gems carried across. Nothing real is changed. */
+function wearing(profile, item) {
+  const copy = i => i && { ...i, sockets: [...i.sockets] }, on = copy(item);
+  carryGems(copy(profile.worn[item.slot]), on);
+  return { ...profile, worn: { ...profile.worn, [item.slot]: on } };
+}
+
+/**
+ * One number for how strong the hero is, so gear can be compared at a glance: damage dealt times damage
+ * survived, with a little for everything else. It only guides the gear screen; combat never reads it.
+ */
+export function heroPower(profile, baseLevel = 0) {
+  const { stats, melee, gear } = heroStats(profile, baseLevel), skill = HERO.skills.blast;
+  const crit = 1 + gear.crit / 100 * ((gear.powers.has('deadlight') ? LOOT.legendaries.deadlight.crit : HERO.critMultiplier) - 1);
+  const deals = stats.damage / stats.attackSpeed * crit * (0.65 + 0.35 * melee) * (1 + stats.range / 40) + blastDamage(profile, gear) / skill.cooldown * (1 + gear.recharge / 100);
+  const lasts = stats.hp * (1 + stats.armor * 0.06) * (1 + gear.regen * 0.02) * (1 + gear.leech * 0.015);
+  return Math.sqrt(deals * lasts) * (1 + stats.moveSpeed * 0.05) * (1 + gear.recharge / 400) * (1 + gear.luck / 800) * (1 + gear.powers.size * 0.1) * 3;
+}
+
+/** How much power wearing `item` would add; negative when what is worn is better. */
+export const itemGain = (profile, item, baseLevel = 0) => Math.round(heroPower(wearing(profile, item), baseLevel)) - Math.round(heroPower(profile, baseLevel));
+
 /** What the sheet would change by if `item` were worn. */
 export function compareWorn(profile, item, baseLevel = 0) {
-  const now = sheetRows(profile, baseLevel), then = sheetRows({ ...profile, worn: { ...profile.worn, [item.slot]: item } }, baseLevel);
+  const now = sheetRows(profile, baseLevel), then = sheetRows(wearing(profile, item), baseLevel);
   return now.map((row, i) => ({ label: row.label, from: row.show(row.value), to: then[i].show(then[i].value), up: then[i].value > row.value }))
     .filter(row => row.from !== row.to);
 }
@@ -305,11 +337,12 @@ export function stash(profile, item) {
   return { equipped: false, scrapped };
 }
 
-/** Wear a bag item; whatever it replaces takes its place in the bag. */
+/** Wear a bag item; whatever it replaces takes its place in the bag, and its gems move to the new item's open sockets. */
 export function equip(profile, id) {
   const at = profile.bag.findIndex(i => i.id === id);
   if (at < 0) return false;
   const item = profile.bag[at], old = profile.worn[item.slot];
+  carryGems(old, item);
   profile.bag.splice(at, 1, ...(old ? [old] : []));
   profile.worn[item.slot] = item;
   return true;
@@ -357,4 +390,68 @@ export function forge(profile, ids, rng = Math.random) {
   profile.bag = profile.bag.filter(i => !items.includes(i));
   profile.bag.push(made);
   return made;
+}
+
+/** Three spare items to combine: the weakest of the lowest rarity that has three. Never an upgrade, never a legendary. */
+export function forgeSpares(profile, baseLevel = 0) {
+  for (const rarity of RANKS.filter(r => r !== 'legendary')) {
+    const spare = profile.bag.filter(i => i.rarity === rarity).map(item => ({ item, gain: itemGain(profile, item, baseLevel) }))
+      .filter(s => s.gain <= 0).sort((a, b) => a.gain - b.gain);
+    if (spare.length >= FORGE_SIZE) return spare.slice(0, FORGE_SIZE).map(s => s.item.id);
+  }
+  return [];
+}
+
+/* ---------------- all of it at once ---------------- */
+
+/**
+ * Wear the strongest gear, set and merge the gems, and spend the free points. Points already spent stay where the
+ * player put them, and no item is used up. Returns what was done.
+ */
+export function optimize(profile, baseLevel = 0) {
+  const done = { items: 0, gems: 0, merged: 0, points: 0, from: Math.round(heroPower(profile, baseLevel)), to: 0 };
+  const power = () => heroPower(profile, baseLevel), swapped = new Set();
+  const setGems = () => Object.values(profile.worn).flatMap(i => i?.sockets || []).filter(Boolean).map(g => `${g.kind}:${g.rank}`), before = setGems();
+  for (let again = true, turn = 0; again && turn < 12; turn++) {
+    again = false;
+    for (const slot of SLOTS) {
+      let best = null, most = power() + 0.01;
+      for (const item of profile.bag) {
+        if (item.slot !== slot) continue;
+        const value = heroPower(wearing(profile, item), baseLevel);
+        if (value > most) { most = value; best = item; }
+      }
+      if (best && equip(profile, best.id)) { swapped.add(slot); again = true; }
+    }
+    // Loose gems, and the ones left behind in the bag, go wherever they add the most.
+    for (const item of profile.bag) returnGems(profile, item);
+    for (let step = 0; step < 60; step++) {
+      let best = null, most = power() + 0.01;
+      for (const item of Object.values(profile.worn)) for (let at = 0; at < (item?.sockets.length || 0); at++) {
+        const held = item.sockets[at];
+        for (const kind of GEMS) {
+          const rank = profile.gems[kind].findLastIndex(n => n > 0);
+          if (rank < 0) continue;
+          item.sockets[at] = { kind, rank };
+          const value = power();
+          if (value > most) { most = value; best = { id: item.id, at, gem: { kind, rank } }; }
+        }
+        item.sockets[at] = held;
+      }
+      if (!best) break;
+      setGem(profile, best.id, best.gem, best.at);
+      again = true;
+    }
+    for (const kind of GEMS) for (let rank = 0; rank < TOP_GEM; rank++) while (mergeGem(profile, { kind, rank })) { done.merged++; again = true; }
+    while (freePoints(profile) > 0) {
+      const worth = id => heroPower({ ...profile, attrs: { ...profile.attrs, [id]: profile.attrs[id] + 1 } }, baseLevel);
+      spendPoint(profile, ATTRS.reduce((a, b) => worth(b) > worth(a) ? b : a));
+      done.points++;
+      again = true;       // new points can change which gear and gems are best
+    }
+  }
+  done.items = swapped.size;
+  done.gems = setGems().filter(gem => { const at = before.indexOf(gem); if (at >= 0) before.splice(at, 1); return at < 0; }).length;
+  done.to = Math.round(power());
+  return done;
 }

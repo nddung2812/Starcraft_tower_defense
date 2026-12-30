@@ -125,6 +125,17 @@ const start = async page => {
       check(corps.drops.length === 0 && pouch() === had + 1 + lying, 'Leftovers are all picked up');
       check(/^Loot: \d+ items?, \d+ gems?$/.test(document.querySelector('.toast strong, .toast b, .toast')?.textContent.match(/Loot: \d+ items?, \d+ gems?/)?.[0] || ''), 'One message covers the lot');
 
+      // ---- nobody has to fetch it: loot comes to the hero, or to the bag when the hero is down ----
+      for (const down of [false, true]) {
+        g.assault.boss = { x: u.x + 9, z: u.z }; corps.bossFell(5);
+        u.downed = down;
+        for (let i = 0; i < 20; i++) corps.update(0.05);
+        check(corps.drops.length > 0, 'Loot is on show for a moment first');
+        for (let i = 0; i < 62; i++) corps.update(0.05);
+        check(corps.drops.length === 0, `Loot collects itself, hero down: ${down}`);
+        u.downed = false; corps.fellAt = null;
+      }
+
       // ---- gear changes the numbers and swaps cleanly ----
       p.bag = []; for (const s of items.SLOTS) p.worn[s] = null;
       corps.refit();
@@ -310,11 +321,14 @@ const start = async page => {
     await page.keyboard.press('Shift+C');
     assert.equal(await page.locator('#heroDialog').evaluate(d => d.open), true, 'Shift+C opens the gear screen');
     assert.equal(await page.evaluate(() => game.paused), true, 'The battle pauses');
-    await page.locator('[data-item="b1"]').click();
-    await page.getByRole('button', { name: 'Wear', exact: true }).click();
-    assert.equal(await page.evaluate(() => game.hero.profile.worn.weapon?.id), 'b1', 'Wear puts the item on');
+    const tab = name => page.locator(`[data-tab="${name}"]`).first().click();
+    const worn = slot => page.evaluate(s => game.hero.profile.worn[s]?.id ?? null, slot);
+    // The bag says in words what each item does, best first, and one click wears it.
+    assert.match(await page.locator('.hero-row').first().innerText(), /▲ \+\d+/, 'The best item comes first and says how much it adds');
+    await page.getByRole('button', { name: 'Wear Stormcaller' }).click();
+    assert.equal(await worn('weapon'), 'b1', 'Wear puts the item on');
     assert.equal(await page.evaluate(() => game.hero.unit.gear.powers.has('storm')), true, 'The unit gains the power');
-    // Gems: set the best ruby, take it out again, merge three into one, and drag one in.
+    // Gems: set the best ruby, take it out again, merge three into one, and put one in from the gem's own card.
     const pouch = () => page.evaluate(() => game.hero.profile.gems.ruby.join());
     const held = () => page.evaluate(() => game.hero.profile.worn.weapon.sockets.map(g => g && `${g.kind}:${g.rank}`).join());
     await page.getByRole('button', { name: /^Set Rough Ruby/ }).click();
@@ -323,33 +337,57 @@ const start = async page => {
     await page.getByRole('button', { name: /^Take out Rough Ruby/ }).click();
     assert.equal(await held(), ',');
     assert.ok(await page.evaluate(() => game.hero.unit.stats.damage) < hot, 'The gem was adding damage');
+    await tab('gems');
     await page.locator('[data-gem="ruby:0"]').click();
     await page.getByRole('button', { name: 'Merge 3 into 1 Rough Ruby' }).click();
     assert.equal(await pouch(), '1,2,0,0,0', 'Three gems merge into one better');
-    await page.locator('[data-gem="ruby:1"]').dragTo(page.locator('[data-slot="weapon"] .hero-item'));
-    assert.equal(await held(), 'ruby:1,', 'A gem can be dragged onto an item');
-    // The forge: shift-click two rings, drag the third, make a rare.
-    await page.locator('[data-item="m1"]').click({ modifiers: ['Shift'] });
-    await page.locator('[data-item="m2"]').click({ modifiers: ['Shift'] });
+    await page.getByRole('button', { name: /^Put in rifle/ }).click();
+    assert.equal(await held(), 'ruby:1,', 'A gem can be put in from the gem screen');
+    // Combining: click three of one color; another rarity does not fit.
+    await tab('combine');
+    await page.locator('.hero-bag [data-item="m1"]').click();
+    await page.locator('.hero-bag [data-item="m2"]').click();
     assert.equal(await page.locator('[data-act="forge"]').isDisabled(), true, 'Two items are not enough');
-    await page.locator('[data-item="b2"]').click({ modifiers: ['Shift'] });
-    assert.equal(await page.locator('[data-act="unanvil"]').count(), 2, 'Another rarity does not fit');
-    await page.locator('[data-item="m3"]').dragTo(page.locator('#heroForge'));
+    assert.equal(await page.locator('.hero-bag [data-item="b2"]').isDisabled(), true, 'Another rarity does not fit');
+    await page.locator('.hero-bag [data-item="m2"]').click();
+    assert.equal(await page.locator('[data-act="unanvil"]').count(), 1, 'A second click takes it out again');
+    await page.locator('.hero-bag [data-item="m2"]').click();
+    await page.locator('.hero-bag [data-item="m3"]').click();
+    await page.screenshot({ path: `${SHOTS}/hero-combine-1440.png` });
     await page.locator('[data-act="forge"]').click();
     const forged = await page.evaluate(() => game.hero.profile.bag.map(i => `${i.slot}:${i.rarity}`));
     assert.deepEqual(forged, ['armor:rare', 'ring:rare'], 'Three magic rings become one rare ring');
+    assert.equal(await page.locator('#heroDetail').getByRole('button', { name: 'Wear' }).count(), 1, 'What was made is shown, ready to wear');
     // Wear by dragging, take off by button, then spend a point.
+    await tab('gear');
     await page.locator('[data-item="b2"]').dragTo(page.locator('[data-slot="armor"]'));
-    assert.equal(await page.evaluate(() => game.hero.profile.worn.armor?.id), 'b2', 'Dragging onto the slot wears it');
+    assert.equal(await worn('armor'), 'b2', 'Dragging onto the slot wears it');
     await page.getByRole('button', { name: 'Take off' }).click();
-    assert.equal(await page.evaluate(() => game.hero.profile.worn.armor), null);
-    await page.getByRole('button', { name: 'Wear', exact: true }).click();
+    assert.equal(await worn('armor'), null);
+    await tab('stats');
     const life = await page.evaluate(() => game.hero.unit.maxHp);
     await page.getByRole('button', { name: /^Add a point to Vigor/ }).click();
     assert.ok(await page.evaluate(() => game.hero.unit.maxHp) > life, 'Vigor adds health');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.key), 'attr:vigor', 'Focus stays on the button for the next point');
-    await page.locator('.hero-bag [data-item]').first().click();
+    await page.screenshot({ path: `${SHOTS}/hero-stats-1440.png` });
+    // Equip best: one press does all of it, and then there is nothing left to do.
+    await page.evaluate(async () => {
+      const { rollItem, rollGem, addGem, addXp } = await import('/src/heroitems.js'), p = game.hero.profile;
+      let seed = 7; const rng = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < 12; i++) p.bag.push({ ...rollItem(5 + i, { rng }), id: `r${i}` });
+      for (let i = 0; i < 9; i++) addGem(p, rollGem(12, { rng }));
+      addXp(p, 2500); game.hero.save();
+    });
+    await tab('gear');
     await page.screenshot({ path: `${SHOTS}/hero-panel-1440.png` });
+    assert.equal(await page.evaluate(() => { game.hero.syncHud(); return document.getElementById('btnHero').classList.contains('has-points'); }), true, 'The toolbar button has a dot');
+    await page.locator('#heroBest').click();
+    assert.match(await page.locator('#heroBestText').innerText(), /^Done: .*Power \d+ → \d+$/);
+    assert.equal(await page.locator('#heroBest').isDisabled(), true, 'Nothing better is left');
+    assert.equal(await page.locator('.hero-row.is-better').count(), 0, 'No bag item is still better');
+    assert.equal(await page.evaluate(() => { game.hero.syncHud(); return document.getElementById('btnHero').classList.contains('has-points'); }), false, 'The dot goes out');
+    await page.locator('.hero-row__pick').first().click();
+    await page.screenshot({ path: `${SHOTS}/hero-best-1440.png` });
     await page.setViewportSize({ width: 390, height: 844 });
     const fit = await page.locator('#heroDialog').evaluate(d => ({ w: d.getBoundingClientRect().width, scroll: d.scrollWidth - d.clientWidth }));
     assert.ok(fit.w <= 390 && fit.scroll <= 0, `The screen fits a phone: ${JSON.stringify(fit)}`);

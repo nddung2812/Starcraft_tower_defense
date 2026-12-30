@@ -10,7 +10,7 @@ import { registerModel } from './assets.js';
 import { buildMarine } from './models.js';
 import { savedName } from './scores.js';
 import {
-  addGem, addXp, blastDamage, equip, forge, freePoints, gemName, heroStats, heroTotals, mergeGem, pullGem, readProfile,
+  addGem, addXp, blastDamage, equip, forge, freePoints, gemName, heroStats, heroTotals, itemGain, mergeGem, optimize, pullGem, readProfile,
   resetPoints, rollGem, rollItem, scrap, setGem, spendPoint, stash, unequip, writeProfile, xpToNext
 } from './heroitems.js';
 import { HeroPanel } from './heropanel.js';
@@ -945,7 +945,10 @@ export class HeroCorps {
     return !!u && !u.dead && (u.swallowed || this.game.gunners.includes(u));
   }
 
-  save() { writeProfile(this.profile); }
+  save() {
+    writeProfile(this.profile);
+    this.better = this.profile.bag.some(item => itemGain(this.profile, item, this.game.baseLevel) > 0);   // the dot on the toolbar button
+  }
 
   onKey(ev) {
     if (ev.target instanceof HTMLElement && ev.target.closest('input, textarea, [contenteditable]')) return;
@@ -1025,8 +1028,9 @@ export class HeroCorps {
     this.tickSkills(dt);
     for (const drop of this.drops) drop.update(dt);
     const u = this.unit;
+    this.pullLoot(dt);
     if (u && !u.dead && !u.downed && !u.swallowed) {
-      const near = this.drops.find(d => d.t > 0.7 && Math.hypot(d.x - u.x, d.z - u.z) <= 1.1);
+      const near = this.drops.find(d => d.t > 0.7 && d.t <= LOOT.linger && Math.hypot(d.x - u.x, d.z - u.z) <= 1.1);
       if (near) this.collect(near);
     }
     // The wait runs from the moment the hero falls, not from when the body is finally gone.
@@ -1264,7 +1268,7 @@ export class HeroCorps {
     this.save();
     this.paintPlate();
     g.sfx.upgrade();
-    this.ui.toast(`${this.name} reached level ${level}`, `Fully healed. ${freePoints(this.profile)} attribute points to spend (Shift+C).`, 'unlock');
+    this.ui.toast(`${this.name} reached level ${level}`, `Fully healed. ${freePoints(this.profile)} points to spend: Shift+C, then Equip best.`, 'unlock');
     if (!this.present) return;
     u.applyStats();
     u.hp = u.maxHp;
@@ -1305,6 +1309,13 @@ export class HeroCorps {
     this.refit();
     this.syncHud();
     this.game.sfx[sound]?.();
+    return done;
+  }
+
+  /** Best gear, gems and points in one go. */
+  equipBest() {
+    const done = optimize(this.profile, this.game.baseLevel);
+    this.apply(true, 'upgrade');
     return done;
   }
 
@@ -1350,16 +1361,24 @@ export class HeroCorps {
     if (drop.jewel) {
       addGem(this.profile, drop.jewel);
       this.save();
-      if (!quiet) this.ui.toast(gemName(drop.jewel), 'Set it in a socket, or merge three into a better one. Shift+C.', 'unlock');
+      if (!quiet) this.ui.toast(gemName(drop.jewel), 'Shift+C, then Equip best, puts it to use.', 'unlock');
     } else {
       const { equipped, scrapped } = stash(this.profile, item);
       if (scrapped) this.gain(LOOT.rarity[scrapped.rarity].scrapXp);
       if (equipped) this.refit(); else this.save();
-      if (!quiet) this.ui.toast(`${LOOT.rarity[item.rarity].name}: ${item.name}`, equipped ? 'Equipped.' : scrapped === item ? 'Bag full, scrapped for XP.' : 'In the bag. Shift+C to wear it.', 'unlock');
+      if (!quiet) this.ui.toast(`${LOOT.rarity[item.rarity].name}: ${item.name}`, equipped ? 'Equipped.' : scrapped === item ? 'Bag full, scrapped for XP.' : itemGain(this.profile, item, g.baseLevel) > 0 ? 'Better than yours! Shift+C to wear it.' : 'In the bag.', 'unlock');
     }
     if (quiet) return;
     g.fx.ring({ x: drop.x, z: drop.z }, 1.4, drop.color);
     g.sfx.pickup();
+  }
+
+  /** Nobody has to fetch loot in a fight: after a moment on show it flies to the hero, wherever he is, or straight to the bag if he is down. */
+  pullLoot(dt) {
+    const u = this.unit, up = this.present && !u.downed && !u.swallowed, due = this.drops.filter(d => d.t > LOOT.linger);
+    if (!due.length) return;
+    if (up) for (const drop of due) { const k = Math.min(1, dt * 7); drop.x += (u.x - drop.x) * k; drop.z += (u.z - drop.z) * k; }
+    if (!up || due.every(d => Math.hypot(d.x - u.x, d.z - u.z) < 0.7 || d.t > LOOT.linger + 1.5)) this.collectAll();
   }
 
   /** Nothing is ever lost: whatever is still on the ground when the fight ends is picked up, with one message for all of it. */
@@ -1368,7 +1387,7 @@ export class HeroCorps {
     const items = this.drops.filter(d => d.item).length, gems = this.drops.length - items, count = (n, word) => n ? [`${n} ${word}${n > 1 ? 's' : ''}`] : [];
     for (const drop of this.drops.slice()) this.collect(drop, true);
     this.game.sfx.pickup();
-    this.ui.toast(`Loot: ${[...count(items, 'item'), ...count(gems, 'gem')].join(', ')}`, 'Collected from the field. Shift+C opens your gear.', 'unlock');
+    this.ui.toast(`Loot: ${[...count(items, 'item'), ...count(gems, 'gem')].join(', ')}`, this.better ? 'Something is better than yours! Shift+C, then Equip best.' : 'In your bag. Shift+C opens your gear.', 'unlock');
   }
 
   /** A click on a drop picks it up. Returns true so the click selects nothing else. */
@@ -1432,16 +1451,16 @@ export class HeroCorps {
     const p = this.profile, g = this.game, away = this.respawnT > 0, points = freePoints(p);
     const text = away ? `★ ${Math.ceil(this.respawnT)}s` : `★ ${p.level}`;
     const full = p.level >= HERO.maxLevel ? 100 : Math.min(100, p.xp / xpToNext(p.level) * 100);
-    const state = `${text}|${full.toFixed(0)}|${g.ended}|${!!g.pendingEvolution}|${points}`;
+    const state = `${text}|${full.toFixed(0)}|${g.ended}|${!!g.pendingEvolution}|${points}|${this.better}`;
     if (state === this.shownHud) return;
     this.shownHud = state;
     this.buttonText.textContent = text;
     this.buttonXp.style.width = `${full}%`;
     this.button.classList.toggle('is-down', away);
-    this.button.classList.toggle('has-points', points > 0);
+    this.button.classList.toggle('has-points', points > 0 || !!this.better);
     this.button.disabled = g.ended || !!g.pendingEvolution;
-    this.button.title = `${this.name} · Level ${p.level}.${points ? ` ${points} attribute points to spend.` : ''} Gear and stats (Shift+C). Select hero (Shift+W).`;
-    this.button.setAttribute('aria-label', `Hero, level ${p.level}.${points ? ` ${points} attribute points to spend.` : ''} Open gear and stats`);
+    this.button.title = `${this.name} · Level ${p.level}.${this.better ? ' Better gear is in the bag.' : ''}${points ? ` ${points} attribute points to spend.` : ''} Gear and stats (Shift+C). Select hero (Shift+W).`;
+    this.button.setAttribute('aria-label', `Hero, level ${p.level}.${this.better ? ' Better gear is in the bag.' : ''}${points ? ` ${points} attribute points to spend.` : ''} Open gear and stats`);
   }
 }
 

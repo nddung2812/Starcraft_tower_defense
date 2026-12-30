@@ -23,9 +23,39 @@
 
 .hero-dialog h3 { margin: 12px 0 6px; font-size: 13px; color: #9fb0ba; }
 .hero-dialog h3.is-up { color: #5ef08a; }
-.hero-board { display: grid; grid-template-columns: 236px minmax(0, 1fr) 306px; gap: 20px; align-items: start; }
-.hero-col > h3:first-child { margin-top: 0; }
-.hero-col { min-width: 0; }
+/* The one button that does it all */
+.hero-best { display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: #0e161c; border: 1px solid #2a353d; }
+.hero-best .btn { flex: none; min-height: 40px; padding-inline: 20px; font-size: 15px; }
+.hero-best p { margin: 0; font-size: 15px; color: #dfe7ec; }
+.hero-dialog .is-up { color: #5ef08a; }
+.hero-tabs { display: flex; gap: 4px; margin: 12px 0; border-bottom: 1px solid #36434c; }
+.hero-tab { padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 700; color: #9fb0ba; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+.hero-tab:hover { color: #fff; }
+.hero-tab[aria-current] { color: #ffd98a; border-bottom-color: #ffc24a; }
+.hero-hint { margin: 0 0 10px; color: #9fb0ba; font-size: 14px; }
+
+.hero-board { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; align-items: start; min-height: 430px; }
+.hero-board[data-tab="stats"] { grid-template-columns: minmax(0, 1fr); }
+.hero-board[data-tab="gear"] .hero-view { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 16px; align-items: start; }
+.hero-board[data-tab="stats"] .hero-view { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+.hero-wide { grid-column: 1 / -1; }
+.hero-view { min-width: 0; }
+.hero-view section > h3:first-child, .hero-list > h3:first-child { margin-top: 0; }
+
+/* The bag, in words */
+.hero-list { max-height: min(430px, 60dvh); overflow-y: auto; padding: 0 4px 2px 0; }
+.hero-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; padding-right: 8px; background: #0e161c; border: 1px solid #2a353d; }
+.hero-row.is-better { border-color: #3a8f58; }
+.hero-row .btn { flex: none; }
+.hero-row__pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 5px; font: inherit; text-align: left; color: #dfe7ec; background: none; border: 0; cursor: pointer; }
+.hero-row__pick:hover { background: #17222a; }
+.hero-dialog .hero-row__pick[aria-pressed="true"] { outline-offset: -2px; }
+.hero-row__pick .hero-item { flex: none; }
+.hero-row__words { flex: 1; min-width: 0; }
+.hero-row__words strong { display: block; font-size: 14px; }
+.hero-row__words small { display: block; font-size: 12px; line-height: 1.3; color: #b4c2cb; }
+.hero-row__words .is-magic { color: #5aa8ff; } .hero-row__words .is-rare { color: #ffd24a; } .hero-row__words .is-legendary { color: #ff8a2a; }
+.hero-row__pick b { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; color: #7e8e98; }
 
 /* Attributes and the stat list */
 .hero-attrs { display: grid; gap: 4px; }
@@ -45,13 +75,13 @@
 .hero-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* The worn gear, laid out on the body */
-.hero-worn { display: grid; grid-template-areas: '. helm relic' 'weapon armor blade' 'gloves boots ring'; grid-template-columns: repeat(3, 64px); justify-content: center; gap: 8px 26px; padding: 12px; border: 1px solid #2a353d; background: radial-gradient(ellipse 30% 48% at 50% 48%, #2c3d49, #0e161c 100%); }
+.hero-worn { display: grid; grid-template-areas: '. helm relic' 'weapon armor blade' 'gloves boots ring'; grid-template-columns: repeat(3, 64px); justify-content: center; gap: 10px 14px; padding: 12px; border: 1px solid #2a353d; background: radial-gradient(ellipse 30% 48% at 50% 48%, #2c3d49, #0e161c 100%); }
 .hero-slot { display: grid; gap: 3px; justify-items: center; font-size: 11px; color: #9fb0ba; }
 .hero-slot--helm { grid-area: helm; } .hero-slot--relic { grid-area: relic; } .hero-slot--weapon { grid-area: weapon; }
 .hero-slot--armor { grid-area: armor; } .hero-slot--blade { grid-area: blade; } .hero-slot--gloves { grid-area: gloves; }
 .hero-slot--boots { grid-area: boots; } .hero-slot--ring { grid-area: ring; }
 
-.hero-bag { display: grid; grid-template-columns: repeat(6, 46px); gap: 6px; }
+.hero-bag { display: flex; flex-wrap: wrap; gap: 6px; }
 .hero-item { --tone: #36434c; position: relative; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; color: var(--tone); background: #0e161c; border: 1px solid var(--tone); cursor: pointer; }
 .hero-slot .hero-item { width: 60px; height: 60px; }
 .hero-item svg { width: 58%; height: 58%; fill: currentColor; pointer-events: none; }
@@ -59,7 +89,8 @@
 .hero-item.is-magic { --tone: #5aa8ff; }
 .hero-item.is-rare { --tone: #ffd24a; }
 .hero-item.is-legendary { --tone: #ff8a2a; box-shadow: inset 0 0 12px #ff8a2a55; }
-.hero-item.is-forging { opacity: .4; }
+.hero-item.is-forging { outline: 2px solid #5ef08a; outline-offset: 1px; }
+.hero-bag .hero-item:disabled { opacity: .3; cursor: default; }
 .hero-dialog [aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 1px; }
 .hero-dialog button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .hero-pips { position: absolute; left: 3px; bottom: 3px; display: flex; gap: 2px; pointer-events: none; }
@@ -73,13 +104,12 @@
 .hero-gem__rank { position: absolute; left: 3px; bottom: 1px; font-size: 7px; line-height: 10px; }
 .hero-gem__count { position: absolute; right: 3px; bottom: 1px; font-size: 11px; line-height: 12px; font-weight: 700; color: #fff; }
 
-.hero-forge { padding: 8px; background: #0e161c; border: 1px solid #2a353d; }
-.hero-forge__row { display: flex; align-items: center; gap: 6px; }
-.hero-forge__row .btn { margin-left: auto; }
-.hero-forge p { margin: 6px 0 0; }
+/* Combining */
+.hero-forge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 
 /* The card for whatever is selected */
-.hero-detail { min-height: 150px; margin-top: 10px; padding: 10px 12px; background: #0e161c; border: 1px solid #2a353d; }
+.hero-detail { min-height: 150px; padding: 10px 12px; background: #0e161c; border: 1px solid #2a353d; }
+.hero-detail[hidden] { display: none; }
 .hero-detail h3 { margin: 0; font-size: 16px; }
 .hero-detail h3.is-magic { color: #5aa8ff; }
 .hero-detail h3.is-rare { color: #ffd24a; }
@@ -88,7 +118,7 @@
 .hero-detail p { margin: 4px 0; }
 .hero-dialog .hero-detail__kind, .hero-dialog .hero-detail__hint { color: #9fb0ba; font-size: 13px; line-height: 1.4; }
 .hero-detail__mods, .hero-detail__change { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
-.hero-detail__change { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 14px; margin: 0; font-size: 12px; }
+.hero-detail__change { display: grid; gap: 1px; margin: 0; font-size: 13px; }
 .hero-detail .hero-detail__power { color: #ffb36a; font-size: 14px; }
 .hero-detail .is-up, .hero-skill .is-up { color: #5ef08a; }
 .hero-detail .is-down { color: #ff8a7a; }
@@ -110,21 +140,17 @@ button.hero-socket:hover { border-color: var(--tone); }
 .hero-skill p { margin: 4px 0; font-size: 12px; line-height: 1.35; }
 .hero-skill small { color: #9fb0ba; font-size: 11px; }
 
-@media (max-width: 1020px) {
-  .hero-board { grid-template-columns: minmax(0, 1fr) 306px; }
-  .hero-col--sheet { grid-column: 1 / -1; order: 1; }
-  .hero-attrs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+@media (max-width: 960px) {
+  .hero-board { grid-template-columns: minmax(0, 1fr); min-height: 0; }
 }
 @media (max-width: 700px) {
   .hero-dialog { padding: 14px; }
   .hero-sheet__head { flex-direction: column-reverse; }
   .hero-sheet__head .btn { align-self: stretch; }
-  .hero-board { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .hero-worn { gap: 8px 18px; }
-  .hero-bag { grid-template-columns: repeat(6, minmax(0, 46px)); justify-content: space-between; }
-  .hero-bag .hero-item { width: 100%; }
-  .hero-attrs { grid-template-columns: minmax(0, 1fr); }
-  .hero-stats { grid-template-columns: minmax(0, 1fr); }
+  .hero-best { flex-direction: column; align-items: stretch; gap: 8px; }
+  .hero-tab { flex: 1 1 auto; padding: 9px 4px; font-size: 13px; }
+  .hero-board[data-tab] .hero-view { grid-template-columns: minmax(0, 1fr); }
+  .hero-list { max-height: none; }
+  .hero-row .btn { padding-inline: 10px; }
   .hero-skills { grid-template-columns: minmax(0, 1fr); }
 }

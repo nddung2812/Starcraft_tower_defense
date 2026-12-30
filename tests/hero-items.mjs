@@ -103,6 +103,35 @@ p.bag.push(make('low', 'weapon', 'magic', 1)); H.setGem(p, 'low', topaz);
 assert.equal(H.stash(p, make('new', 'weapon', 'rare')).scrapped.id, 'low');
 assert.equal(total(), held + 1, 'A full bag returns the gems of what it scraps');
 
+// ---- one button: never weaker, nothing lost, and nothing left to do afterwards ----
+let seed = 11; const dice = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+for (let run = 0; run < 25; run++) {
+  const q = H.newProfile(); q.level = 1 + run;
+  for (let i = 0; i < 20; i++) H.stash(q, { ...H.rollItem(5 + run, { rng: dice }), id: `q${i}` });
+  for (let i = 0; i < 30; i++) H.addGem(q, H.rollGem(run, { rng: dice }));
+  for (const item of q.bag) if (item.sockets.length) H.setGem(q, item.id, { kind: 'ruby', rank: 0 });
+  // A gem of rank r is worth 3^r of the lowest, so merging keeps this sum.
+  const ids = () => [...q.bag, ...Object.values(q.worn).filter(Boolean)].map(i => i.id).sort().join();
+  const worth = () => H.GEMS.reduce((s, k) => s + q.gems[k].reduce((a, n, r) => a + n * 3 ** r, 0), 0) + [...q.bag, ...Object.values(q.worn).filter(Boolean)].flatMap(i => i.sockets).filter(Boolean).reduce((a, g) => a + 3 ** g.rank, 0);
+  const was = [ids(), worth()], strength = H.heroPower(q), did = H.optimize(q);
+  assert.deepEqual([ids(), worth()], was, 'Equip best loses no item and no gem');
+  assert.ok(H.heroPower(q) >= strength && did.to >= did.from);
+  assert.equal(H.freePoints(q), 0);
+  assert.ok(q.bag.every(i => H.itemGain(q, i) <= 0), 'Nothing better is left in the bag');
+  const after = H.optimize(q);
+  assert.deepEqual([after.items, after.gems, after.points], [0, 0, 0], 'A second press has nothing to do');
+  const spares = H.forgeSpares(q).map(id => q.bag.find(i => i.id === id));
+  assert.ok(!spares.length || (H.forgePlan(spares) && spares.every(i => i.rarity !== 'legendary' && H.itemGain(q, i) <= 0)), 'Suggested spares can be combined and are not upgrades');
+}
+// Changing gear by hand takes the gems along, and comparing changes nothing.
+const c = H.newProfile(); c.worn.ring = make('old', 'ring', 'rare'); c.bag = [make('fresh', 'ring', 'rare')];
+c.worn.ring.sockets = [{ kind: 'ruby', rank: 2 }]; c.bag[0].sockets = [null];
+const asWas = JSON.stringify(c);
+H.itemGain(c, c.bag[0]); H.compareWorn(c, c.bag[0]);
+assert.equal(JSON.stringify(c), asWas);
+H.equip(c, 'fresh');
+assert.deepEqual([c.worn.ring.sockets, c.bag[0].sockets], [[{ kind: 'ruby', rank: 2 }], [null]]);
+
 // ---- caps hold, and nothing in the save can break the sheet ----
 for (const slot of H.SLOTS) p.worn[slot] = { ...make(slot, slot, 'legendary'), mods: Object.fromEntries(Object.entries(LOOT.affixes).filter(([, a]) => a.slots.includes(slot)).map(([id, a]) => [id, a.cap])) };
 const most = H.heroTotals(p);
@@ -116,4 +145,4 @@ assert.deepEqual(hostile.worn.ring.sockets, [null]);
 assert.equal(hostile.worn.helm, null);
 for (const bad of ['', '{', '[]', '{"v":2}']) assert.equal(read(bad).level, 1);
 assert.ok(H.sheetRows(hostile).every(r => Number.isFinite(r.value)));
-console.log('PASS: old saves, rolls, luck, attributes, sockets, gem merging, forge, scrap and damaged data');
+console.log('PASS: old saves, rolls, luck, attributes, sockets, gem merging, forge, scrap, Equip best and damaged data');

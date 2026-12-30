@@ -509,7 +509,7 @@ One free soldier named after the commander. Levels and gear are saved in the bro
   - **Plasma Shield** (30 s): when an ally within 5 tiles is below 80% health, every allied unit in that radius takes no damage for 7 seconds.
   - **War Robot** (60 s): with 3 enemies within 7 tiles, a boss near, or the hero under half health, the hero flies as a winged robot for 15 seconds, then waits out the 60-second reset. It is 50% bigger with twin guns, 1.5× speed, attack speed and damage, and +1.5 range. It fires on the move, cannot use the blade, and a lethal hit only ends the form, leaving the hero on 25% health.
 - **Death.** The hero returns after 15 seconds and loses nothing. It cannot be salvaged and costs nothing to redeploy.
-- **Drops.** Medium bosses drop 2 items and hard bosses 3, walked over or clicked; leftovers go to the bag when the fight ends.
+- **Drops.** Medium bosses drop 2 items and hard bosses 3, which fly to the hero after 2.5 seconds (or straight to the bag if he is down). Walking over or clicking takes them sooner.
   Odds are 55/35/10 (medium) and 20/50/30 (hard) for magic/rare/legendary.
 - **Guaranteed rares.** The bosses on rounds 10, 20, 30, 40 and 50 each drop at least one rare item, and so does a hero's very first find.
 - **Gems.** Medium bosses also drop 3 gems and hard bosses 5. A gem's rank is one step per 15 rounds, with a 25% chance of one better (two chances from a hard boss).
@@ -537,7 +537,11 @@ One free soldier named after the commander. Levels and gear are saved in the bro
 | Amethyst | 1% life on melee hit | 2 Vigor | 4% health |
 | Onyx | 6% melee damage | 0.5 armor | 3% damage |
 
-- **Forge.** Three bag items of one rarity make one of the next, from the highest of their rounds. Three of the same kind keep that kind;
+- **Equip best.** One button wears the strongest gear, sets and merges gems (taking them out of bag items too) and spends free points.
+  It uses up no item and never moves a point already spent. It compares by **Power** (`heroPower()`: damage dealt times damage survived,
+  plus 10% per legendary power), a guide for the gear screen that combat never reads. The bag shows each item's change in Power.
+  Changing gear by hand moves the gems across to the new item's open sockets.
+- **Combine (the forge).** Three bag items of one rarity make one of the next, from the highest of their rounds. Three of the same kind keep that kind;
   otherwise it is one of the three. Three legendaries make another legendary, with a different power when that slot has one.
 - **Luck** raises the odds of rare and legendary items and of better gems. Caps: critical 60%, life on hit 20%, skill recharge 60%, luck 100%.
 - **Legendaries:**

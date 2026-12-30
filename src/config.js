@@ -660,7 +660,7 @@ MODEL_FILES.hero = {
  * `gemRanks[rank].power`. Ranks above `gemFindCap` never drop: they are only made, three gems into one.
  */
 export const LOOT = {
-  drops: { medium: 2, hard: 3 }, gems: { medium: 3, hard: 5 }, rareRounds: [10, 20, 30, 40, 50], growth: 0.03,
+  drops: { medium: 2, hard: 3 }, gems: { medium: 3, hard: 5 }, rareRounds: [10, 20, 30, 40, 50], growth: 0.03, linger: 2.5,   // seconds on the ground before loot flies to the hero
   critCap: 60, leechCap: 20, rechargeCap: 60, luckCap: 100,
   odds: { medium: { magic: 55, rare: 35, legendary: 10 }, hard: { magic: 20, rare: 50, legendary: 30 } },
   rarity: {
