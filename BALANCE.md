@@ -244,6 +244,31 @@ balance as permanent treasure stacks and enemy HP grow.
   bosses and multiple hives, laser damage/charging/carryover, mouse controls and mobile layout.
 
 
+## Village (Dec 30, 2026)
+
+Buildings round the home base. Tuning is `VILLAGE`, `TRAINING` and `ORDER` in `src/village.js`. **First pass,
+not playtested.**
+
+- 3 buildings at research level 0, one more per level, 16 at level 13. They stand again every round. In
+  Survival and Duel, which have no rounds, each upgrade also repairs one ruin.
+- A ground bug within 0.8 tiles lands a hit every 0.3 s; 4 hits bring a building down. Flyers and boss
+  blasts do nothing to them, and a raised plasma shield protects those it covers. Bugs never go out of
+  their way for one. Placing something on a building's tile removes it for the round.
+- Three kinds train free soldiers while a wave or raid is on. The rest are for looks.
+
+| Building | Trains | First / second at research level | Works from round |
+|---|---|---|---|
+| Barracks | Trooper | 0 / 7 | 1 |
+| Fire station | Torch | 2 / 9 | 2 |
+| Clinic | Medic | 4 / 11 | 4 |
+
+- Each trains its first after 10 s of fighting and another every 45 s, with at most 2 of its own alive. The clock
+  stops while it has 2, so a loss is replaced 45 s later. A ruin trains nobody. In a Duel only drafted kinds are trained.
+- They are ordinary rank 1 units with the research bonus. They cost and refund nothing, are not brought back by
+  Redeploy, and a clinic's Medic lays no mines. This is on top of the base's own free Troopers, whose limit
+  of 40 counts village Troopers too. They all count toward the army limit of 50; at the limit a building waits.
+- At most 2 units (worth 120 minerals) in the field at level 0, 6 (540) at level 4 and 12 (1,080) at level 11.
+
 ## Torch flame (Nov 15, 2026)
 
 Presentation only: damage, cone, range and firing interval are unchanged.

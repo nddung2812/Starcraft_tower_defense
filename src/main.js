@@ -1430,6 +1430,7 @@ layer('thorns', async () => (await import('./thorns.js')).installThorns(game, ui
 layer('hivestorm', async () => (await import('./hivestorm.js')).installHiveStorm(game, ui));
 layer('plasma', async () => (await import('./plasma.js')).installPlasma(game, ui));
 layer('basetiers', async () => (await import('./basetiers.js')).installBaseTiers(game));
+layer('village', async () => (await import('./village.js')).installVillage(game));
 layer('skymother', async () => (await import('./skymother.js')).installSkymother(game, ui));
 layer('hero', async () => (await import('./hero.js')).installHero(game, ui));
 layer('music', async () => (await import('./music.js')).installMusic(game));

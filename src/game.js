@@ -64,6 +64,7 @@ export class Game {
     this.thorns = null;      // the thorns layer installs the hives' ground attack and growing looks here
     this.hivestorm = null;   // the hivestorm layer installs the spells of a hive left alive here: lightning, storms, poison
     this.baseTiers = null;   // the basetiers layer dresses the base for its research level here; looks only
+    this.village = null;     // the village layer builds the houses round the base here; three kinds send out free soldiers
     this.hero = null;        // the hero layer installs the commander's hero here; without it the army fights alone
     this.reset();
   }
@@ -193,6 +194,7 @@ export class Game {
     this.core = new Core(layout.core, this.baseLevel);
     this.world.add(this.core.obj);
     this.baseTiers?.sync();
+    this.village?.sync();
 
     if (this.scv) { this.world.remove(this.scv.obj); releaseModel(this.scv.obj); }
     this.scv = this.spawnScv();
@@ -1197,6 +1199,7 @@ export class Game {
     this.impacts?.update(dt);
     this.plasma?.update(dt);
     this.baseTiers?.update(dt);
+    this.village?.update(dt);
     this.hero?.update(dt);
 
     for (const m of this.gunners) m.update(dt, this);

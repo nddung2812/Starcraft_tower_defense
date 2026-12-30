@@ -53,6 +53,7 @@ Opened this way there is no score API, so the leaderboard is per-browser (localS
 | `src/thorns.js` | Optional layer. The hive's ground thorns and its growing looks behind `game.thorns`. `Hive.upgrade()` in `entities.js` adds the health every 10 s (a brood every second upgrade) with or without the layer. Tuning is `HIVE_THORNS` in config; `tests/browser-thorns.cjs` covers it. |
 | `src/hivestorm.js` | Optional layer. The spells of a hive left alive, behind `game.hivestorm`: lightning, a thunderstorm that follows the troops, and a blood bath that poisons them (`unit.venom`, `unit.venomT`). They reach the whole map and die with their hive. Learned by upgrade count (`hiveSpells()`), three times slower in a match. Tuning is `HIVE_STORM` in config; `tests/browser-hivestorm.cjs` covers it. |
 | `src/basetiers.js` | Optional layer. The home base's growing looks behind `game.baseTiers`: a big animated piece at every third research level, the whole building up to 20% larger, and the moment a level lands (a two-second ceremony at each tier). Looks only; tuning is constants at the top of the file. `tests/browser-basetiers.cjs` covers it. |
+| `src/village.js` | Optional layer. The village round the base behind `game.village`: buildings that grow with research, that bugs smash, and whose barracks, fire station and clinic send out free Troopers, Torches and Medics. No tile, no entity list. Tuning is constants at the top of the file. `tests/browser-village.cjs` covers it. |
 | `src/maw.js` | Tunnel Maw: `MawAmbush` (timing, warning marks, eruption) and the `TunnelMaw` entity that swallows, holds and releases a unit. Tuning is `MAW` in config. |
 | `src/skymother.js` | Optional layer. The Skymother and her Talons behind `game.skyfleet`, models included (`registerModel()` in `assets.js`). Without the layer she is left out of the wave. Tuning is `SKYMOTHER` in config; `tests/browser-skymother.cjs` covers it. |
 | `src/hero.js`, `src/heroitems.js`, `src/heropanel.js`, `src/hero.css` | Optional layer. The commander's hero behind `game.hero`: the `Hero` unit and boss loot on the ground (`hero.js`), levels, attributes, item and gem rolls, sockets, the forge, `heroPower()`/`optimize()` (the Equip best button) and the `td.hero.v1` save (`heroitems.js`, no rendering), the gear screen (`heropanel.js`: Equip best on top, then the Gear, Gems, Combine and Stats tabs; the owner found the first version, with everything on one page, too hard to use, so keep it simple). An item's `sockets` is an array of `null` or `{ kind, rank }`; loose gems are counts in `profile.gems`. Unspent points are derived from the level, and older saves are filled in by `readProfile()`, so the save version stays 1. The suit is `assets/models/hero.glb`, refinished by `src/herolook.js` (material types, a generated normal map, worn bevels, grime and dust, rim light; no texture coordinates needed); rifle, blade, cape and shoulders are mounted on its bones (`SEATS` in `hero.js`). Three automatic skills (Blade Blast, plasma shield, War Robot) run from `tickSkills()`; a shielded unit is checked first in `Marine.takeDamage`. Tuning is `HERO` and `LOOT` in config; `tests/hero-items.mjs` (node, the rules) and `tests/browser-hero.cjs` cover it. |
@@ -226,6 +227,29 @@ The owner found the maps boring and repetitive and asked for ten graphics steps,
 - **Nothing solid may enter `CANNON_SWEEP`** (the roof cannon turns all the way round); the suite checks every vertex. The sails
   are slim at the foot so a unit on the diagonal tile stays in view. Flat facets are the detail: the worn finish made
   these small pieces look like bone, so they do not use it.
+
+## Village (Dec 30, 2026)
+
+The owner asked for a small destroyable village round the base that grows with research, then for each
+building to provide a different troop. Numbers are in `BALANCE.md`; they are a first pass and unplaytested.
+
+- **A building owns no tile and is in no entity list.** It never blocks routing, building, selection or
+  sight, and no bug changes target, path or speed because of one. Keep it that way: `village.js` only
+  reads `x`, `z`, `dead`, `flying` and `scale` of `game.zerglings`. The free soldiers are ordinary units and do own tiles.
+- **`layOut()` reads the bare map** through a `Grid` of its own and a generator of its own (`dice`), so the
+  same seed and round give the same village whatever stands there, and no seeded stream is touched.
+- **It yields to the army.** A unit, wall or landed supply drop on a building's tile takes that building
+  down quietly for the round. Before the first tick (Quick Deploy, a loaded save) it is moved instead.
+- **`sync()` rebuilds everything without a show** when the core object or `baseLevel` changes; `grow()`
+  (on `baseUpgraded`) adds one with the build animation and, in a match, repairs one ruin. Nothing is saved.
+- **Free soldiers use `fieldGunner(kind, x, y, 0)` with `free = true`**, like the base's own free Troopers, so
+  they refund nothing and `completeWave()` leaves them out of `lastArmy`. `fieldGunner` lays a Medic's
+  mines, so `train()` calls `minefield.recall()` straight after. Village Troopers count toward
+  `BASE_INCOME.maxFree` in `sendFreeTroopers()`.
+- **Drawing:** each kind is two instanced meshes, `body` and `top` (the part that falls off), and lit parts share
+  the mesh through a `glow` vertex attribute that skips the lighting. Never dispose or recolour the shapes.
+- A falling building gives no message on purpose (the owner wants a clear view). Boss blasts do not hurt
+  buildings: no event announces where they land.
 
 ## Skymother (Nov 18, 2026)
 
