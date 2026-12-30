@@ -12,13 +12,13 @@ const assert = require('node:assert/strict');
       const g = game; g.reset(12345); g.state = 'build';
       const h = g.hives[0];
       h.update(35, g); const peaceful = h.evolution === 0;
-      g.state = 'wave'; h.update(15, g); h.update(14.9, g); const before = h.evolution === 0 && h.upgrades === 1;   // upgrades every 15 s, hatches every other
+      g.state = 'wave'; h.update(10, g); h.update(9.9, g); const before = h.evolution === 0 && h.upgrades === 1;   // upgrades every 10 s, hatches every other
       h.update(.1, g); const first = g.zerglings.length;
-      h.update(30, g); const second = g.zerglings.length - first;
+      h.update(20, g); const second = g.zerglings.length - first;
       const timer = h.evolutionT; g.paused = true; g.update(31);
       const paused = h.evolutionT === timer;
       g.paused = false; g.state = 'raid'; g.raidT = 60;
-      h.update(30, g); const raid = h.evolution === 3;
+      h.update(20, g); const raid = h.evolution === 3;
       h.takeDamage(h.hp, g); const count = g.zerglings.length;
       h.update(60, g);
       return { peaceful, before, first, second, paused, raid, stopped: g.zerglings.length === count, dead: h.dead, plates: h.obj.userData.plates.length };

@@ -1422,6 +1422,7 @@ layer('groundfire', async () => (await import('./groundfire.js')).installGroundF
 layer('bossmagic', async () => (await import('./bossmagic.js')).installBossMagic(game));
 layer('impacts', async () => (await import('./impacts.js')).installImpacts(game));
 layer('thorns', async () => (await import('./thorns.js')).installThorns(game, ui));
+layer('hivestorm', async () => (await import('./hivestorm.js')).installHiveStorm(game, ui));
 layer('plasma', async () => (await import('./plasma.js')).installPlasma(game, ui));
 layer('basetiers', async () => (await import('./basetiers.js')).installBaseTiers(game));
 layer('skymother', async () => (await import('./skymother.js')).installSkymother(game, ui));

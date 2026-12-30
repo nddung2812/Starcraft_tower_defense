@@ -476,6 +476,23 @@ export const sfx = {
       tone(o, t, { type: 'sawtooth', f: 95, to: 48, dur: 0.5, gain: 0.25, vib: 12, vibRate: 26, filter: { f: 700 } });
     }, { gap: 0.1, level: 1, wet: 0.35, length: 0.6 });
   },
+  /** A hive's lightning: the crack, then thunder rolling away. */
+  thunder(at) {
+    play('thunder', at, (o, t) => {
+      noise(o, t, { dur: 0.09, type: 'highpass', f: 2600, to: 900, gain: 0.7 });
+      noise(o, t + 0.02, { dur: 0.5, type: 'lowpass', f: 2400, to: 160, gain: 0.7, color: 'brown' });
+      noise(o, t + 0.18, { dur: 1.5, type: 'lowpass', f: 210, to: 60, gain: 0.6, attack: 0.1, hold: 0.4, color: 'brown' });
+      thump(o, t, 90, 0.5, 0.6);
+    }, { gap: 0.14, level: 1, wet: 0.5, length: 1.7 });
+  },
+  /** Blood raining into a pool. */
+  bloodfall(at) {
+    play('bloodfall', at, (o, t) => {
+      noise(o, t, { dur: 1.6, type: 'bandpass', f: 900, to: 380, q: 0.8, gain: 0.4, attack: 0.3, hold: 0.7 });
+      for (let i = 0; i < 6; i++) tone(o, t + 0.4 + i * 0.17, { f: 210 + Math.random() * 160, to: 70, dur: 0.16, gain: 0.14 });
+      tone(o, t, { type: 'sawtooth', f: 62, to: 48, dur: 1.6, gain: 0.16, attack: 0.3, vib: 5, vibRate: 7, filter: { f: 300 } });
+    }, { gap: 0.4, level: 1, wet: 0.4, length: 1.7 });
+  },
   /** The ground moving before a Tunnel Maw. */
   rumble(at) {
     play('rumble', at, (o, t) => {

@@ -443,7 +443,7 @@ class Skymother extends Zergling {
     super(x, z, 'skymother', hpScale, speedScale);
     this.isSkymother = true;
     this.broodScale = hpScale;
-    this.pickRadius = 46;      // she is far bigger than the usual click target
+    this.pickRadius = 36;      // she is still bigger than the usual click target
     this.docked = SKYMOTHER.brood;
     this.brood = [];
     this.launchT = 0;
@@ -550,7 +550,7 @@ class Skymother extends Zergling {
     super.takeDamage(amount, game, fromAngle, true);
     if (!quiet) {
       game.fx.sparks({ x: this.x, y: this.altitude, z: this.z }, fromAngle + Math.PI, 5, [0.9, 0.75, 1], 3);
-      game.fx.label({ x: this.x, y: this.altitude + 1.6, z: this.z }, '-' + Math.round(before - Math.max(0, this.hp)), 'dmg');
+      game.fx.label({ x: this.x, y: this.altitude + 1.25, z: this.z }, '-' + Math.round(before - Math.max(0, this.hp)), 'dmg');
       game.sfx.hitFlesh();
     }
     if (this.dead) for (const t of this.brood) t.fall();

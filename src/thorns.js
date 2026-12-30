@@ -1,5 +1,5 @@
 // Optional layer. What a hive becomes as it upgrades: thorns that burst out of the ground under
-// your troops once it has been awake for a minute, and a body that grows more monstrous with every
+// your troops once it has been awake for ten seconds, and a body that grows more monstrous with every
 // upgrade. The core reaches this only through `game.thorns?.…`, so a missing file costs the thorns
 // and the new looks, and the hive still gains its health. Tuning is `HIVE_THORNS` in config.
 import * as THREE from 'three';
