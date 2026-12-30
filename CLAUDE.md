@@ -50,7 +50,8 @@ Opened this way there is no score API, so the leaderboard is per-browser (localS
 | `src/bossmagic.js` | Optional layer. The boss's Firestorm and Earthquake behind `game.bossMagic`, driven from `MilestoneAssault.update` and cleared by `clearMarks()`. Tuning is `BOSS_MAGIC` in config and `milestonePlan()`; `tests/browser-boss-magic.cjs` covers it. |
 | `src/impacts.js` | Optional layer. What an enemy hit looks like on contact, behind `game.impacts`: claw slashes, spine shards, acid splash and pools. Fixed effect pools, presentation only. |
 | `src/plasma.js` | Optional layer. The plasma shield behind `game.plasma`: a globe over the base from research level 3, wider every third level. Friendly `takeDamage` calls `game.plasma?.absorb()` first. It is also a wall: `Zergling.holdAtShield()` puts back a bug that `plasma.bars()` says has just stepped in from outside and has it attack `plasma.spotFor(bug)` instead (the Skymother and her Talons have their own update and are not held). Tuning is `PLASMA_SHIELD` in config; `tests/browser-plasma.cjs` covers it. |
-| `src/thorns.js` | Optional layer. The hive's ground thorns and its growing looks behind `game.thorns`. `Hive.upgrade()` in `entities.js` adds the health every 15 s (a brood every second upgrade) with or without the layer. Tuning is `HIVE_THORNS` in config; `tests/browser-thorns.cjs` covers it. |
+| `src/thorns.js` | Optional layer. The hive's ground thorns and its growing looks behind `game.thorns`. `Hive.upgrade()` in `entities.js` adds the health every 10 s (a brood every second upgrade) with or without the layer. Tuning is `HIVE_THORNS` in config; `tests/browser-thorns.cjs` covers it. |
+| `src/hivestorm.js` | Optional layer. The spells of a hive left alive, behind `game.hivestorm`: lightning, a thunderstorm that follows the troops, and a blood bath that poisons them (`unit.venom`, `unit.venomT`). They reach the whole map and die with their hive. Learned by upgrade count (`hiveSpells()`), three times slower in a match. Tuning is `HIVE_STORM` in config; `tests/browser-hivestorm.cjs` covers it. |
 | `src/basetiers.js` | Optional layer. The home base's growing looks behind `game.baseTiers`: a big animated piece at every third research level, the whole building up to 20% larger, and the moment a level lands (a two-second ceremony at each tier). Looks only; tuning is constants at the top of the file. `tests/browser-basetiers.cjs` covers it. |
 | `src/maw.js` | Tunnel Maw: `MawAmbush` (timing, warning marks, eruption) and the `TunnelMaw` entity that swallows, holds and releases a unit. Tuning is `MAW` in config. |
 | `src/skymother.js` | Optional layer. The Skymother and her Talons behind `game.skyfleet`, models included (`registerModel()` in `assets.js`). Without the layer she is left out of the wave. Tuning is `SKYMOTHER` in config; `tests/browser-skymother.cjs` covers it. |
@@ -185,7 +186,7 @@ hive personalities are not.
   the wave and hive callouts and the result (`showMatchBanner`) from `matchStart`, `wave`,
   `hiveDown` and `matchOver`.
 - **Hives in the stand are not what the older notes below say.** They can be attacked for the
-  whole round, they hatch a brood every 30 seconds, the raid has no time limit, and a round ends
+  whole round, they hatch a brood every 20 seconds, the raid has no time limit, and a round ends
   only when every hive is destroyed.
 - **Four suites were already failing before Skirmish** (checked against a clean export of
   `e465309`) and still fail the same way; their causes have not been investigated:
@@ -228,7 +229,7 @@ The owner found the maps boring and repetitive and asked for ten graphics steps,
 
 ## Skymother (Nov 18, 2026)
 
-- A slow armoured flyer from round 11 with a bursting bile cannon (`BileBolt`, in `game.acids`). She launches 10 Talons, grows a lost one back every 10 seconds and hunts Titans first. Rules and numbers are in `BALANCE.md`.
+- A slow armoured flyer from round 11 with a bursting bile cannon (`BileBolt`, in `game.acids`). She launches 10 Talons, grows a lost one back every 3.5 seconds and hunts Titans first. Rules and numbers are in `BALANCE.md`.
 - **Talons are `Zergling` subclasses in `game.zerglings`** (`isTalon`), so every weapon can hit them, but their
   `takeDamage` never calls `onKill`: she regrows them forever, so a kill would be free score and minerals.
 - A Talon that docks marks itself `dead` with `escaped` set, like a Maw that dives. All of them fall when she dies, so

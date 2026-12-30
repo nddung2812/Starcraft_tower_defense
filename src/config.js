@@ -259,13 +259,13 @@ export const MAW = {
  */
 export const SKYMOTHER = {
   firstRound: 11, roundsPerExtra: 10, maxPerWave: 3, maxAlive: 3, arrive: 9, spacing: 8,
-  brood: 10, launchGap: 0.3, regrow: 7, altitude: 3.6, structureShare: 0.4, titanBonus: 6,
+  brood: 10, launchGap: 0.3, regrow: 3.5, altitude: 3.6, structureShare: 0.4, titanBonus: 6,
   boltGap: 2.2, boltSpeed: 9, boltSplash: 0.5, boltRadius: 1.5,
   matchFirstWave: 16, matchAlive: 1
 };
 export const BREEDS = {
-  skymother: { id: 'skymother', name: 'Skymother', role: 'Armoured Brood Carrier', flying: true, targetsAir: true, hp: 2400, armor: 6, damage: 48, attackSpeed: 2.2, range: 7.5, speed: 1.1, scale: 1.575, bounty: 40, ranged: true,
-    bio: 'A slow living carrier in heavy plate. Her bile cannon bursts across tight formations while she launches up to ten Talons at anything in reach, hunts Titans first, and grows a lost Talon back every 7 seconds. Kill her and the whole brood falls with her. Rifles barely scratch the armour, so use Yamato, armour-piercing Spectres and Atlas mechs.' },
+  skymother: { id: 'skymother', name: 'Skymother', role: 'Armoured Brood Carrier', flying: true, targetsAir: true, hp: 3000, armor: 7, damage: 56, attackSpeed: 2.2, range: 7.5, speed: 1.1, scale: 1.2, bounty: 40, ranged: true,
+    bio: 'A slow living carrier in heavy plate. Her bile cannon bursts across tight formations while she launches up to ten Talons at anything in reach, hunts Titans first, and grows a lost Talon back every 3.5 seconds. Kill her and the whole brood falls with her. Rifles barely scratch the armour, so use Yamato, armour-piercing Spectres and Atlas mechs.' },
   talon: { id: 'talon', name: 'Talon', role: 'Skymother Brood', flying: true, targetsAir: true, hp: 66, armor: 0, damage: 10, attackSpeed: 1.3, range: 2.8, speed: 5.4, scale: 0.62, bounty: 0, ranged: true, projectile: 'spine',
     bio: 'A fast dart of chitin launched from a Skymother. It strikes ground and air alike. She grows more for as long as she lives, so shooting them earns nothing: go for the mother.' },
   maw: { id: 'maw', name: 'Tunnel Maw', role: 'Burrowing Ambusher', hp: 288, armor: 2, damage: 0, attackSpeed: 1, range: 1.25, speed: 0, scale: 1.0, bounty: 6, melee: true, aggro: 0 },
@@ -368,16 +368,43 @@ export const plasmaRadius = tier => Math.min(PLASMA_SHIELD.maxRadius, PLASMA_SHI
 export const plasmaPool = tier => PLASMA_SHIELD.pool + (tier - 1) * PLASMA_SHIELD.poolStep;
 /* From research level `twinLevel` each rail of the cannon is its own laser with its own charge. */
 export const BASE_LASER = { chargeTime: 90, damage: 600, halfWidth: 0.8, duration: 1.1, twinLevel: 5 };
-export const HIVE_RAID = { duration: 60, evolutionInterval: 15, broodEvery: 2, broodBase: 2, broodPerEvolution: 2, broodCap: 12, hp: 300, hpPerLevel: 45, reward: 100, rewardPerLevel: 25, upgradeHp: 0.1 };
+export const HIVE_RAID = { duration: 60, evolutionInterval: 10, broodEvery: 2, broodBase: 2, broodPerEvolution: 2, broodCap: 12, hp: 300, hpPerLevel: 45, reward: 100, rewardPerLevel: 25, upgradeHp: 0.1 };
 /*
  * Every `evolutionInterval` seconds of battle a hive upgrades for free: `upgradeHp` of its starting
  * health is added to its maximum and its current health, so damage already dealt stays dealt.
- * In the endless stand every `broodEvery`th upgrade also hatches a brood (so once every 30 s).
+ * In the endless stand every `broodEvery`th upgrade also hatches a brood (so once every 20 s).
  * After `awake` seconds it strikes the nearest ground unit within `range`: a ring marks the spot and
  * thorns burst up `telegraph` seconds later, hitting ground units within `radius`.
  */
-export const HIVE_THORNS = { awake: 15, interval: 4.5, range: 9, telegraph: 0.9, radius: 0.9, damage: 20, damagePerUpgrade: 0.75, maxDamage: 40, growth: 0.03, growthCap: 20, growTime: 1.4 };
+export const HIVE_THORNS = { awake: 10, interval: 4.5, range: 9, telegraph: 0.9, radius: 0.9, damage: 20, damagePerUpgrade: 0.75, maxDamage: 40, growth: 0.03, growthCap: 20, growTime: 1.4 };
 export const thornDamage = upgrades => Math.min(HIVE_THORNS.maxDamage, Math.round(HIVE_THORNS.damage + upgrades * HIVE_THORNS.damagePerUpgrade));
+/*
+ * The spells a hive learns if it is left alive, each at its `unlock`th free upgrade (one every 10 s,
+ * so 40 s, 1:20 and 2 minutes of battle). They reach troops anywhere on the map, newest spell
+ * first, then the others in turn. Every upgrade past the unlock adds `grow` to the damage up to `max`,
+ * and shortens the wait between casts from `gap` to `minGap`. `quiet` is the breath between any two
+ * casts, shared by all hives, so seven hives do not cast seven times as often. A match lasts far
+ * longer than a round, so there the hives learn at `1 / matchSlow` of the pace, hit for `matchDamage`
+ * of the damage and share the longer pause `matchQuiet`. Early armies are
+ * small, so damage is also multiplied by `roundBase + roundStep` a round (or wave), up to `roundMax`.
+ * - lightning: one bolt, warned by a ring for `telegraph` seconds.
+ * - storm: a cloud that drifts after the troops and drops a bolt `every` so many seconds.
+ * - blood: a pool; troops in it, and for `linger` seconds after, lose `damage` health a second
+ *   through their armour. A Medic within `cure` tiles ends it once they are out of the pool.
+ */
+export const HIVE_STORM = {
+  order: ['lightning', 'storm', 'blood'], gap: 14, gapStep: 0.4, minGap: 8, quiet: 5, matchSlow: 3, matchDamage: 0.2, matchQuiet: 14,
+  roundBase: 0.5, roundStep: 0.1, roundMax: 1.4,
+  lightning: { unlock: 4, telegraph: 1.1, radius: 1.1, damage: 30, grow: 2, max: 70 },
+  storm: { unlock: 8, telegraph: 1.4, radius: 3, seconds: 6, every: 0.75, warn: 0.5, splash: 0.7, speed: 0.9, sight: 8, damage: 20, grow: 1.5, max: 50 },
+  blood: { unlock: 12, telegraph: 1.6, radius: 2.6, seconds: 8, linger: 4, tick: 1, cure: 3, damage: 9, grow: 0.6, max: 24 }
+};
+export const hiveSpells = (upgrades, slow = 1) => HIVE_STORM.order.filter(kind => upgrades >= HIVE_STORM[kind].unlock * slow);
+export const hiveSpellPower = (kind, upgrades, level, slow = 1) => {
+  const s = HIVE_STORM[kind], round = Math.min(HIVE_STORM.roundMax, HIVE_STORM.roundBase + HIVE_STORM.roundStep * level);
+  return Math.min(s.max, s.damage + Math.max(0, upgrades / slow - s.unlock) * s.grow) * round;
+};
+export const hiveCastGap = (upgrades, slow = 1) => Math.max(HIVE_STORM.minGap, HIVE_STORM.gap - Math.max(0, upgrades / slow - HIVE_STORM.lightning.unlock) * HIVE_STORM.gapStep);
 /*
  * Skirmish: one continuous match on one map. A bigger wave leaves the hives every `waveGap`
  * seconds; destroying every hive wins. Hives are tougher than in the endless stand and hatch guards (at most once per `guardGap` seconds) when they are hit.

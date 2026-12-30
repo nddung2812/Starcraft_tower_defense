@@ -62,6 +62,7 @@ export class Game {
     this.impacts = null;     // the impacts layer installs the enemy hit effects here; without it hits show plain sparks
     this.skyfleet = null;    // the skymother layer installs the swarm's carrier here; without it she stays out of the wave
     this.thorns = null;      // the thorns layer installs the hives' ground attack and growing looks here
+    this.hivestorm = null;   // the hivestorm layer installs the spells of a hive left alive here: lightning, storms, poison
     this.baseTiers = null;   // the basetiers layer dresses the base for its research level here; looks only
     this.hero = null;        // the hero layer installs the commander's hero here; without it the army fights alone
     this.reset();
@@ -178,6 +179,7 @@ export class Game {
     this.minefield?.clear();
     this.groundFire?.clear();
     this.thorns?.clear();
+    this.hivestorm?.clear();
     this.impacts?.clear();
     this.streak = 0;
 
@@ -1191,6 +1193,7 @@ export class Game {
     this.minefield?.update(dt);
     this.groundFire?.update(dt);
     this.thorns?.update(dt);
+    this.hivestorm?.update(dt);
     this.impacts?.update(dt);
     this.plasma?.update(dt);
     this.baseTiers?.update(dt);
