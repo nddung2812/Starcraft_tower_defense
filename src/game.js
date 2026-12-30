@@ -62,6 +62,7 @@ export class Game {
     this.impacts = null;     // the impacts layer installs the enemy hit effects here; without it hits show plain sparks
     this.skyfleet = null;    // the skymother layer installs the swarm's carrier here; without it she stays out of the wave
     this.thorns = null;      // the thorns layer installs the hives' ground attack and growing looks here
+    this.baseTiers = null;   // the basetiers layer dresses the base for its research level here; looks only
     this.hero = null;        // the hero layer installs the commander's hero here; without it the army fights alone
     this.reset();
   }
@@ -189,6 +190,7 @@ export class Game {
     if (this.core) { this.world.remove(this.core.obj); releaseModel(this.core.obj); }
     this.core = new Core(layout.core, this.baseLevel);
     this.world.add(this.core.obj);
+    this.baseTiers?.sync();
 
     if (this.scv) { this.world.remove(this.scv.obj); releaseModel(this.scv.obj); }
     this.scv = this.spawnScv();
@@ -1183,6 +1185,7 @@ export class Game {
     this.thorns?.update(dt);
     this.impacts?.update(dt);
     this.plasma?.update(dt);
+    this.baseTiers?.update(dt);
     this.hero?.update(dt);
 
     for (const m of this.gunners) m.update(dt, this);

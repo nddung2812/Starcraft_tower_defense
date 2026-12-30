@@ -1423,6 +1423,7 @@ layer('bossmagic', async () => (await import('./bossmagic.js')).installBossMagic
 layer('impacts', async () => (await import('./impacts.js')).installImpacts(game));
 layer('thorns', async () => (await import('./thorns.js')).installThorns(game, ui));
 layer('plasma', async () => (await import('./plasma.js')).installPlasma(game, ui));
+layer('basetiers', async () => (await import('./basetiers.js')).installBaseTiers(game));
 layer('skymother', async () => (await import('./skymother.js')).installSkymother(game, ui));
 layer('hero', async () => (await import('./hero.js')).installHero(game, ui));
 layer('music', async () => (await import('./music.js')).installMusic(game));
