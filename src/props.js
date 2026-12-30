@@ -46,15 +46,92 @@ const blades = (n, h, color, seed) => {
   return weld(Array.from({ length: n }, () => part(new THREE.ConeGeometry(0.022, h * (0.6 + r() * 0.6), 3).translate(0, h * 0.4, 0),
     M((r() - 0.5) * 0.2, 0, (r() - 0.5) * 0.2, (r() - 0.5) * 0.9, r() * 6, (r() - 0.5) * 0.9), color, 0.4)));
 };
-const pine = (green, tip) => weld([
-  part(stem(0.07, 0.04, 0.5), M(0, 0, 0), 0x4a3626),
-  ...[[0.52, 0.62, 0.28], [0.42, 0.58, 0.62], [0.3, 0.54, 0.96], [0.17, 0.42, 1.3]].map(([r, h, y], i) => part(cone(r, h, 7), M(0, y, 0, 0.05 * (i % 2 ? 1 : -1), i * 0.7, 0), i > 1 ? tip : green, 0.42))
-]);
-const snag = (color, seed) => {
-  const r = mulberry32(seed);
-  return weld([part(stem(0.09, 0.03, 1.3), M(0, 0, 0, 0.08, 0, 0.06), color),
-    ...Array.from({ length: 6 }, (_, i) => part(stem(0.035, 0.008, 0.5 + r() * 0.35, 4), M(0.02, 0.45 + i * 0.13, 0.03, 0.9 + r() * 0.4, i * 1.9 + r(), 0), color, 0.8))]);
-};
+/*
+ * Trees: flat facets on purpose, one tree under about 300 triangles. Each kind is a short list of
+ * shapes, and scatter() picks one for every tree from where it stands, so a grove is never one tree
+ * repeated.
+ */
+const between = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
+/** Triangles from one point to a closed rim around it; `up` faces them to the sky, else to the ground. */
+function fan(y, rim, up = true) {
+  const v = [];
+  rim.forEach((a, i) => { const b = rim[(i + 1) % rim.length]; v.push(0, y, 0, ...(up ? b : a), ...(up ? a : b)); });
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const UP = new THREE.Vector3(0, 1, 0);
+/** A tapering limb from `a` to `b`, sunk a little into whatever it grows from. */
+function limb(a, b, r0, r1, color, n = 5, shade = 0.8) {
+  const from = new THREE.Vector3(...a), along = new THREE.Vector3(...b).sub(from), h = along.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(UP, along.normalize());
+  return part(new THREE.CylinderGeometry(r1, r0, h + r0 * 0.4, n, 1, r1 < 0.012).translate(0, h / 2 - r0 * 0.2, 0), new THREE.Matrix4().compose(from, q, new THREE.Vector3(1, 1, 1)), color, shade);
+}
+/** Tiers of folded boughs, uneven and drooping, round a trunk. `snow` lies along the top of each bough, deeper toward the crown. */
+function conifer({ seed, green, tip, bark = 0x5a4232, snow = 0, h = 1.75, r = 0.55, tiers = 6, bare = 0.3, boughs = 7 }) {
+  const rnd = mulberry32(seed), sway = [(rnd() - 0.5) * 0.12, (rnd() - 0.5) * 0.12];
+  const parts = [limb([0, -0.12, 0], [sway[0] * 0.6, h * 0.8, sway[1] * 0.6], 0.085, 0.02, bark, 6, 0.6)];
+  for (let t = 0; t < tiers; t++) {
+    const k = t / (tiers - 1), last = t === tiers - 1, n = boughs - Math.round(k * 2.4);
+    const wide = r * (1 - k * 0.74) * (0.9 + rnd() * 0.2), droop = wide * (0.42 + rnd() * 0.2), rise = (h - bare) / tiers * (last ? 1.25 : 1.2);
+    const y = bare + (h - bare - rise * 0.9) * k ** 0.92 + droop * 0.4, rim = [];
+    for (let i = 0; i < n * 2; i++) {
+      // even: the end of a bough, now and then a broken one; odd: the fold between two
+      const a = (i + (rnd() - 0.5) * 0.7) * Math.PI / n, out = i % 2 ? wide * (0.56 + rnd() * 0.14) : wide * (rnd() < 0.12 ? 0.7 : 0.9 + rnd() * 0.28);
+      rim.push([Math.cos(a) * out, i % 2 ? -droop * 0.25 : -droop * (0.8 + rnd() * 0.4), Math.sin(a) * out]);
+    }
+    const seat = M(sway[0] * k + (rnd() - 0.5) * 0.07, y, sway[1] * k + (rnd() - 0.5) * 0.07, (rnd() - 0.5) * 0.16, t * 0.9 + rnd(), (rnd() - 0.5) * 0.16);
+    const leaf = between(green, tip, Math.min(1, Math.max(0, k + (rnd() - 0.5) * 0.35)));
+    parts.push(part(fan(rise, rim), seat, leaf, 1.45), part(fan(-droop * 0.1, rim, false), seat, between(leaf, 0x0a1210, 0.6), 0.8));
+    if (snow) {
+      const lie = rim.map(([x, py, z], i) => { const f = Math.min(0.96, snow * (i % 2 ? 0.35 + k * 0.4 + rnd() * 0.3 : 0.72 + k * 0.15 + rnd() * 0.24)); return [x * f, rise + (py - rise) * f + 0.018, z * f]; });
+      parts.push(part(fan(rise + 0.03, lie), seat, 0xe6eef6, 0.88));
+    }
+  }
+  return weld(parts);
+}
+/** A trunk that forks, and a canopy of squashed lumps, darker low and inside. `lumps`: [x, y, z, width, detail]. */
+function broadleaf({ seed, green, tip, bark = 0x54443a, fork = 0.5, lumps }) {
+  const rnd = mulberry32(seed), knee = [(rnd() - 0.5) * 0.1, fork * 0.5, (rnd() - 0.5) * 0.1], crotch = [(rnd() - 0.5) * 0.16, fork, (rnd() - 0.5) * 0.16];
+  const high = Math.max(...lumps.map(l => l[1])), low = Math.min(...lumps.map(l => l[1]));
+  return weld([limb([0, -0.14, 0], knee, 0.125, 0.078, bark, 6, 0.55), limb(knee, crotch, 0.078, 0.066, bark, 6, 0.8),
+    ...lumps.slice(0, 3).map(([x, y, z]) => limb(crotch, [x * 0.8, y, z * 0.8], 0.055, 0.01, bark, 4, 0.7)),
+    ...lumps.map(([x, y, z, w, detail], i) => part(stone(seed + i, 0.86, detail), M(x, y, z, (rnd() - 0.5) * 0.4, rnd() * 6, (rnd() - 0.5) * 0.4, w), between(green, tip, 0.8 * (y - low) / (high - low) + rnd() * 0.2), 0.5))]);
+}
+/** A dead tree: a bent trunk that forks and forks again. Most limbs taper out, some are snapped short. */
+function snag({ seed, color, tip, h = 1.3, spread = 0.8 }) {
+  const rnd = mulberry32(seed), parts = [], tilt = () => new THREE.Vector3((rnd() - 0.5) * 0.36, 0, (rnd() - 0.5) * 0.36);
+  const grow = (from, dir, len, r, depth, side = false) => {
+    const snapped = side && depth < 2 && rnd() < 0.3, to = from.clone().addScaledVector(dir, snapped ? len * 0.6 : len), end = r * (snapped ? 0.75 : depth ? 0.74 : 0.14);
+    parts.push(limb(from.toArray(), to.toArray(), r, end, between(color, tip, Math.min(1, (from.y + to.y) / 2 / h)), depth > 2 ? 6 : depth ? 5 : 4, 0.82));
+    if (!depth || snapped) return;
+    const turn = rnd() * 6.28, forks = depth === 2 ? 3 : 2;
+    for (let i = 0; i < forks; i++) {
+      // the first fork carries on much the way its parent went; the others leave sideways
+      const a = turn + i * 6.28 / forks + (rnd() - 0.5) * 0.8, w = spread * (i ? 1 + rnd() * 0.6 : 0.35);
+      grow(to, dir.clone().add(new THREE.Vector3(Math.cos(a) * w, 0.05, Math.sin(a) * w)).normalize(), len * (0.72 + rnd() * 0.35), end * (i ? 0.78 : 0.98), depth === 3 && i ? 1 : depth - 1, i > 0);
+    }
+  };
+  parts.push(limb([0, -0.16, 0], [0, 0.16, 0], 0.155, 0.1, between(color, tip, 0.1), 6, 0.7));
+  grow(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0).add(tilt()).normalize(), h * 0.36, 0.115, 3);
+  return weld(parts);
+}
+const PINES = [{ seed: 3 }, { seed: 14, h: 2, r: 0.46, tiers: 7, bare: 0.36 }, { seed: 25, h: 1.6, r: 0.6, tiers: 5, bare: 0.42, boughs: 8 }, { seed: 41, h: 1.35, r: 0.5, tiers: 5, bare: 0.2 }];
+const pines = (look) => PINES.map(p => conifer({ ...p, ...look }));
+const leafy = (look) => [
+  { seed: 7, lumps: [[0.02, 1.12, 0.02, 0.86, 1], [0.36, 0.86, 0.12, 0.62, 0], [-0.34, 0.9, 0.14, 0.66, 1], [-0.02, 0.88, -0.32, 0.64, 0], [0.1, 0.8, 0.34, 0.5, 0]] },
+  { seed: 19, fork: 0.42, lumps: [[-0.2, 0.98, 0.04, 0.8, 1], [0.34, 0.84, -0.06, 0.7, 1], [0.1, 0.74, 0.32, 0.56, 0], [0.14, 1.12, -0.12, 0.6, 0], [-0.42, 0.76, -0.16, 0.5, 0]] },
+  { seed: 30, fork: 0.6, lumps: [[0, 1.4, 0, 0.68, 1], [0.18, 1.08, 0.16, 0.74, 1], [-0.24, 1.02, -0.06, 0.66, 0], [0.12, 1, -0.28, 0.54, 0], [-0.1, 0.84, 0.24, 0.48, 0]] }
+].map(t => broadleaf({ ...t, ...look }));
+const snags = (color, tip) => [{ seed: 2 }, { seed: 9, h: 1.55, spread: 0.6 }, { seed: 23, h: 1.1, spread: 1.1 }, { seed: 31, h: 1.4 }].map(t => snag({ ...t, color, tip }));
+/** Conifers and broadleaf trees by turns, so any few neighbours in the list are a mixed wood. */
+const woods = (needles, leaves) => { const wide = leafy(leaves); return pines(needles).flatMap((p, i) => (wide[i] ? [p, wide[i]] : [p])); };
+/**
+ * Which of `n` shapes stands at a spot: a hash of the place, so the scatter's own random stream is not
+ * touched. One section of the map uses four neighbours from the list, which caps its draw calls.
+ */
+const hash = (x, z) => { const h = Math.imul(Math.round(x * 64) ^ Math.imul(Math.round(z * 64), 0x9e3779b1), 0x2c1b3c6d); return (h ^ (h >>> 15)) >>> 0; };
+const pick = (x, z, n) => (hash(Math.floor(x / SECTION), Math.floor(z / SECTION)) % n + hash(x, z) % Math.min(4, n)) % n;
 const shards = (color, seed, n = 6, h = 1) => {
   const r = mulberry32(seed);
   return weld(Array.from({ length: n }, (_, i) => {
@@ -117,21 +194,21 @@ const bulbs = (seed) => weld(pods(seed).map(p => part(new THREE.IcosahedronGeome
  */
 const DRESS = {
   highland: [
-    { make: () => pine(0x2f4a26, 0x46662f), on: 'rock', per: 11, size: [0.8, 1.5], clump: 0.5 },
+    { make: () => woods({ green: 0x26391f, tip: 0x4d6530 }, { green: 0x2f421e, tip: 0x647634 }), on: 'rock', per: 11, size: [0.8, 1.5], clump: 0.5 },
     { make: () => blades(9, 0.24, 0x7d8f45, 3), on: 'edge', per: 42, size: [0.7, 1.3], clump: 0.35 },
     { make: () => blades(9, 0.32, 0x62783a, 4), on: 'rock', per: 26, size: [0.8, 1.6], clump: 0.35 }],
   redrock: [
     { make: () => stack(5), on: 'rock', per: 1.6, size: [0.7, 1.5], stone: true },
-    { make: () => snag(0x6b4a34, 8), on: 'rock', per: 2.6, size: [0.6, 1.1] },
+    { make: () => snags(0x5c4836, 0xa08a6e), on: 'rock', per: 2.6, size: [0.6, 1.1] },
     { make: () => blades(11, 0.2, 0xa88a52, 6), on: 'edge', per: 20, size: [0.7, 1.3], clump: 0.45 },
     { make: () => blades(11, 0.26, 0x8f7a48, 7), on: 'rock', per: 15, size: [0.8, 1.4], clump: 0.4 }],
   frost: [
-    { make: () => pine(0x4c6468, 0xe6eef6), on: 'rock', per: 7, size: [0.8, 1.5], clump: 0.55 },
+    { make: () => pines({ green: 0x2c423f, tip: 0x486059, snow: 1 }), on: 'rock', per: 7, size: [0.8, 1.5], clump: 0.55 },
     { make: () => shards(0xb4dcf0, 4, 6, 1), on: 'rock', per: 2.4, size: [0.6, 1.5], gloss: 0.12 },
     { make: () => shards(0xc4e4f4, 9, 4, 0.22), on: 'edge', per: 7, size: [0.7, 1.2], gloss: 0.12 }],
   ember: [
     { make: () => shards(0x2a2628, 5, 7, 1.1), on: 'rock', per: 4.5, size: [0.6, 1.5], gloss: 0.22 },
-    { make: () => snag(0x1c1816, 12), on: 'rock', per: 3, size: [0.7, 1.2] },
+    { make: () => snags(0x1a1614, 0x726a64), on: 'rock', per: 3, size: [0.7, 1.2] },
     { make: () => shards(0xff6a1c, 21, 4, 0.2), on: 'rock', per: 3, size: [0.6, 1.2], glow: 1.6 }],
   blight: [
     { make: () => stalks(6), on: 'rock', per: 5, size: [0.7, 1.5], clump: 0.5, id: 'pod' },
@@ -205,7 +282,8 @@ export function buildProps({ layout, terrain, biome, seed }) {
 
   const grove = (x, y, salt) => Math.sin(x * 0.33 + salt) * Math.cos(y * 0.29 - salt * 1.7) * 0.5 + 0.5;
   const at = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  const scatter = (item, geo, mat, index) => {
+  const scatter = (item, shapes, mat, index) => {
+    const geos = [].concat(shapes);
     const r = mulberry32((seed ^ Math.imul((item.id ? 77 : index) + 5, 0x9e3779b1)) >>> 0), list = [];
     const pool = spots[item.on], count = Math.min(1500, Math.round(pool.length * item.per / 100));
     for (let tries = 0; tries < count * 4 && list.length < count && pool.length; tries++) {
@@ -220,16 +298,16 @@ export function buildProps({ layout, terrain, biome, seed }) {
       list.push(at.clone().compose(new THREE.Vector3(px, h - 0.04 * s, pz), q.setFromEuler(e.set(lean, turn, lean)), new THREE.Vector3(s, s, s)));
     }
     if (!list.length) return;
-    // One mesh per section of the map, so whatever is off screen is not drawn.
+    // One mesh per section of the map and shape, so whatever is off screen is not drawn.
     const parts = new Map(), pos = new THREE.Vector3();
-    for (const m of list) { pos.setFromMatrixPosition(m); const k = Math.floor(pos.x / SECTION) + ',' + Math.floor(pos.z / SECTION); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(m); }
-    for (const some of parts.values()) {
-      const mesh = new THREE.InstancedMesh(geo, mat, some.length);
+    for (const m of list) { pos.setFromMatrixPosition(m); const k = [Math.floor(pos.x / SECTION), Math.floor(pos.z / SECTION), pick(pos.x, pos.z, geos.length)].join(); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(m); }
+    for (const [k, some] of parts) {
+      const mesh = new THREE.InstancedMesh(geos[k.split(',')[2]], mat, some.length);
       some.forEach((m, i) => mesh.setMatrixAt(i, m));
       mesh.computeBoundingSphere();
       mesh.receiveShadow = true;
       mesh.castShadow = item.on === 'rock';
-      mesh.name = 'prop';
+      mesh.name = geos.length > 1 ? 'tree' : 'prop';
       group.add(mesh);
     }
   };
