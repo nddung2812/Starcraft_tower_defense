@@ -44,7 +44,36 @@ game (`tint` and `glow` in `MODEL_FILES`), which is how one file serves more tha
 | `warden.glb` | Stegosaurus | https://poly.pizza/m/eFcNbOlpvl | Rift Warden boss. |
 | `tyrant.glb` | T-Rex | https://poly.pizza/m/UYtneO5FpF | The Breacher and the World Eater bosses. |
 
-## Textures (`assets/textures/`)
+## Environment textures (`assets/textures/<environment>-<layer>-v1.webp` and `-n-v1.jpg`)
+
+From Poly Haven, CC0 (https://polyhaven.com/license), downloaded 30 Dec 2026. Each `.webp` is the colour
+map; each `-n` file packs the normal map (red, green) with the roughness map (blue). Resized and recompressed.
+
+| Files | Source texture | Author | Page |
+|---|---|---|---|
+| `highland-ground` | Dry Ground Rocks | Rob Tuytel | https://polyhaven.com/a/dry_ground_rocks |
+| `highland-cliff` | Rock Face 03 | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_03 |
+| `highland-top` | Aerial Rocks 04 | Rob Tuytel | https://polyhaven.com/a/aerial_rocks_04 |
+| `redrock-ground` | Red Mud Stones | Rob Tuytel | https://polyhaven.com/a/red_mud_stones |
+| `redrock-cliff` | Cliff Side | James Ray Cock, Jenelle van Heerden, Dario Barresi | https://polyhaven.com/a/cliff_side |
+| `redrock-top` | Cracked Red Ground | Amal Kumar | https://polyhaven.com/a/cracked_red_ground |
+| `frost-ground` | Snow Field Aerial | Rob Tuytel | https://polyhaven.com/a/snow_field_aerial |
+| `frost-cliff` | Rock Boulder Dry | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/rock_boulder_dry |
+| `frost-top` | Snow 02 | Rob Tuytel | https://polyhaven.com/a/snow_02 |
+| `ember-ground` | Rock Ground | Rob Tuytel | https://polyhaven.com/a/rock_ground |
+| `ember-cliff` | Dark Rock | Amal Kumar | https://polyhaven.com/a/dark_rock |
+| `ember-top` | Burned Ground 01 | Rob Tuytel | https://polyhaven.com/a/burned_ground_01 |
+| `blight-ground` | Coast Sand Rocks 02 | Rob Tuytel | https://polyhaven.com/a/coast_sand_rocks_02 |
+| `blight-cliff` | Lichen Rock | Rico Cilliers | https://polyhaven.com/a/lichen_rock |
+| `blight-top` | Mossy Rock | Rob Tuytel | https://polyhaven.com/a/mossy_rock |
+| `dunes-ground` | Gravelly Sand | Dario Barresi | https://polyhaven.com/a/gravelly_sand |
+| `dunes-cliff` | Worn Rock Natural 01 | Rob Tuytel, Dimitrios Savva | https://polyhaven.com/a/worn_rock_natural_01 |
+| `dunes-top` | Aerial Beach 01 | Rob Tuytel | https://polyhaven.com/a/aerial_beach_01 |
+
+## Older textures (`assets/textures/`)
+
+No longer loaded by the game since the environments above replaced them.
+
 
 From Poly Haven (https://polyhaven.com/license). Colour maps only, recompressed as JPEG.
 

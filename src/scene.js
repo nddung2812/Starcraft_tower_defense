@@ -1,80 +1,35 @@
 import * as THREE from 'three';
-import { groundMap } from './scenery.js';
+import { surfaced } from './scenery.js';
+import { FinishPass } from './finish.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { mapDimensions } from './config.js';
 
-function groundTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 1024;
-  const x = c.getContext('2d');
-  let seed = 7;
-  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
-
-  x.fillStyle = '#584636';
-  x.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 2600; i++) {
-    const r = 6 + rnd() * 70;
-    x.fillStyle = `rgba(${120 + rnd() * 70 | 0},${95 + rnd() * 55 | 0},${70 + rnd() * 45 | 0},${0.04 + rnd() * 0.09})`;
-    x.beginPath();
-    x.ellipse(rnd() * 1024, rnd() * 1024, r, r * (0.4 + rnd() * 0.6), rnd() * 6.28, 0, 6.28);
-    x.fill();
+/*
+ * What metal, water and wet shell reflect: the sky of this time of day over the floor of this
+ * environment, with a sun far brighter than white so edges and curves really glint.
+ */
+function environment(renderer, { zenith, horizon, floor, sun, dir }) {
+  const w = 128, h = 64, data = new Uint16Array(w * h * 4), half = THREE.DataUtils.toHalfFloat, c = new THREE.Color();
+  const to = dir.clone().normalize(), v = new THREE.Vector3();
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const phi = (i + 0.5) / w * Math.PI * 2 - Math.PI, lat = (j + 0.5) / h * Math.PI - Math.PI / 2;
+    v.set(Math.cos(lat) * Math.cos(phi), Math.sin(lat), Math.cos(lat) * Math.sin(phi));
+    if (v.y > 0) c.copy(horizon).lerp(zenith, Math.sqrt(v.y));
+    else c.copy(horizon).multiplyScalar(0.6).lerp(floor, Math.min(1, -v.y * 5));
+    const k = Math.max(0, v.dot(to)), glow = 0.6 * k ** 24 + (k > 0.992 ? 22 : 0);
+    const o = (j * w + i) * 4;
+    data[o] = half(c.r + sun.r * glow); data[o + 1] = half(c.g + sun.g * glow); data[o + 2] = half(c.b + sun.b * glow); data[o + 3] = half(1);
   }
-  for (let i = 0; i < 900; i++) {
-    x.fillStyle = `rgba(${30 + rnd() * 30 | 0},${24 + rnd() * 24 | 0},${20 + rnd() * 20 | 0},${0.1 + rnd() * 0.3})`;
-    x.beginPath();
-    x.arc(rnd() * 1024, rnd() * 1024, 1 + rnd() * 4, 0, 6.28);
-    x.fill();
-  }
-  // Feathered moss and meadow patches blend into the worn earth.
-  for (let i = 0; i < 180; i++) {
-    const px = rnd() * 1024, py = rnd() * 1024, r = 35 + rnd() * 130;
-    const patch = x.createRadialGradient(px, py, 0, px, py, r);
-    patch.addColorStop(0, 'rgba(66,99,43,0.48)');
-    patch.addColorStop(0.6, 'rgba(77,105,48,0.22)');
-    patch.addColorStop(1, 'rgba(77,105,48,0)');
-    x.fillStyle = patch; x.fillRect(px - r, py - r, r * 2, r * 2);
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(14, 14);
-  tex.anisotropy = 8;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-/* Metals need something to reflect, so bake a Mar Sara sky into a PMREM. */
-function environment(renderer) {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 256;
-  const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#8fb6dc');
-  g.addColorStop(0.4, '#c3d2e2');
-  g.addColorStop(0.5, '#e6c79c');
-  g.addColorStop(0.58, '#8a6a4a');
-  g.addColorStop(1, '#241b14');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 512, 256);
-
-  const sun = x.createRadialGradient(350, 72, 2, 350, 72, 95);
-  sun.addColorStop(0, 'rgba(255,252,238,1)');
-  sun.addColorStop(1, 'rgba(255,214,160,0)');
-  x.fillStyle = sun;
-  x.fillRect(0, 0, 512, 256);
-
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   tex.mapping = THREE.EquirectangularReflectionMapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromEquirectangular(tex).texture;
-  pmrem.dispose();
-  tex.dispose();
-  return env;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  const pmrem = new THREE.PMREMGenerator(renderer), target = pmrem.fromEquirectangular(tex);
+  pmrem.dispose(); tex.dispose();
+  return target;
 }
 
 function gridTexture(cols, rows) {
@@ -101,13 +56,12 @@ export class Stage {
     this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.42;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0a0f16);
     this.scene.fog = new THREE.Fog(0x0a0f16, 30, 62);
-    this.scene.environment = environment(this.renderer);
-    this.scene.environmentIntensity = 0.65;
+    this.scene.environmentIntensity = 0.62;
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 200);
     this.yaw = Math.PI / 2;
@@ -122,6 +76,7 @@ export class Stage {
     this.updateCamera();
 
     this.buildLights();
+    this.setEnvironment({ zenith: 0x3f6a9c, horizon: 0xb8c4cc, floor: 0x5a4632, sun: 0xffe0b4 });
     this.buildGround();
 
     // Eco renders directly. Allocate expensive post-processing only if High is selected.
@@ -164,23 +119,23 @@ export class Stage {
     };
     this.composer.addPass(this.gtao);
 
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 1.0);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    this.composer.addPass(new FinishPass(this, this.gtao.depthTexture));
   }
 
   buildLights() {
     const CX = this.cols / 2, CZ = this.rows / 2;
-    this.scene.add(new THREE.HemisphereLight(0xa5c7e8, 0x3a2a1c, 0.9));
-    this.scene.add(new THREE.AmbientLight(0x2e3c4c, 0.42));
+    this.scene.add(new THREE.HemisphereLight(0xa5c7e8, 0x3a2a1c, 0.42));
+    this.scene.add(new THREE.AmbientLight(0x2e3c4c, 0.2));
 
     const sun = new THREE.DirectionalLight(0xffe0b4, 2.2);
-    sun.position.set(CX + 7, 20, CZ + 13);
+    sun.position.set(CX - 13, 15, CZ + 6);
     sun.target.position.set(CX, 0, CZ);
     sun.castShadow = true;
     // the shadow box follows the camera (see updateCamera): a big map can't be shadowed all at once
-    sun.shadow.mapSize.set(1024, 1024);
-    this.sunOffset = new THREE.Vector3(7, 20, 13);
+    sun.shadow.mapSize.set(2048, 2048);
+    this.sunOffset = new THREE.Vector3(-13, 15, 6);
     this.shadowSpan = 0;
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 50;
@@ -190,15 +145,33 @@ export class Stage {
     this.sun = sun;
 
     // cool rim light so the blue armour pops against the dirt
-    const rim = new THREE.DirectionalLight(0x6ab6ff, 1.5);
-    rim.position.set(CX - 13, 8, CZ - 11);
-    this.scene.add(rim);
+    const rim = new THREE.DirectionalLight(0x6ab6ff, 0.75);
+    rim.position.set(CX + 13, 9, CZ - 12);
+    rim.target.position.set(CX, 0, CZ);
+    this.scene.add(rim, rim.target);
+    this.rim = rim;
+  }
+
+  /** Reflections for this sky and floor (colours as hex or THREE.Color). */
+  setEnvironment({ zenith, horizon, floor, sun }) {
+    const color = (v) => new THREE.Color(v);
+    const next = environment(this.renderer, { zenith: color(zenith), horizon: color(horizon), floor: color(floor), sun: color(sun), dir: this.sunOffset });
+    this.envTarget?.dispose();
+    this.envTarget = next;
+    this.scene.environment = next.texture;
+  }
+
+  /** Where the sun stands, as an offset from what the camera looks at. The rim light goes opposite. */
+  setSun(x, y, z) {
+    this.sunOffset.set(x, y, z);
+    this.rim.position.set(this.rim.target.position.x - x, 9, this.rim.target.position.z - Math.abs(z) - 6);
+    this.updateCamera();
   }
 
   buildGround() {
     const g = new THREE.Mesh(
       new THREE.PlaneGeometry(this.cols, this.rows),
-      new THREE.MeshStandardMaterial({ map: groundMap() || groundTexture(), color: 0xaeb7c0, roughness: 0.97, metalness: 0 })
+      surfaced(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), 'floor')
     );
     g.rotation.x = -Math.PI / 2;
     g.position.set(this.cols / 2, 0, this.rows / 2);
@@ -208,7 +181,7 @@ export class Stage {
 
     const grid = new THREE.Mesh(
       new THREE.PlaneGeometry(this.cols, this.rows),
-      new THREE.MeshBasicMaterial({ map: gridTexture(this.cols, this.rows), transparent: true, opacity: 0.08, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: gridTexture(this.cols, this.rows), transparent: true, opacity: 0.045, depthWrite: false })
     );
     grid.rotation.x = -Math.PI / 2;
     grid.position.set(this.cols / 2, 0.012, this.rows / 2);
@@ -232,8 +205,6 @@ export class Stage {
       mesh.position.x = cols / 2;
       mesh.position.z = rows / 2;
     }
-    const tiles = this.ground.material.map.userData.tiles || 9;   // tiles covered by one repeat
-    this.ground.material.map.repeat.set(cols / tiles, rows / tiles);
     this.grid.material.map.repeat.set(cols, rows);
     this.boundary.geometry.dispose();
     this.boundary.geometry = new THREE.BufferGeometry().setFromPoints([

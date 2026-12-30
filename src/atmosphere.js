@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { BIOMES } from './biomes.js';
+import { setWorldAir, WORLD } from './worldlight.js';
 
 /*
  * Sky, horizon and time of day.
  *
  * The map used to sit in a flat dark void. This adds a gradient sky, two rows of far ridges and
- * a haze colour that the scene fog shares, so the canyon fades into distance instead of black,
+ * a haze colour that the scene fog shares, so the canyon fades into distance instead of black. The
+ * haze, the mist and the colour grade belong to the environment (biomes.js), lit by the time of day,
  * and it turns the clock every three rounds: afternoon, dusk, night, dawn, then round again.
  * Light strength barely changes between phases (units must stay readable); the colour does.
  *
@@ -13,17 +16,17 @@ import * as THREE from 'three';
  */
 export const PHASES = [
   { id: 'afternoon', name: 'Afternoon',
-    zenith: 0x16283f, horizon: 0x9a7d62, haze: 0x0a0f16,
-    sun: 0xffe0b4, sunPower: 2.2, sky: 0xa5c7e8, ground: 0x3a2a1c, skyPower: 0.9, ambient: 0x2e3c4c, rim: 0x6ab6ff },
+    zenith: 0x3f6a9c, horizon: 0xc4bfae,
+    sun: 0xffe0b4, sunPower: 2.2, sky: 0xa5c7e8, ground: 0x3a2a1c, skyPower: 0.42, ambient: 0x2e3c4c, at: [-13, 15, 6], air: 0xfff4e4, airPower: 0.5, mist: 0.34, rim: 0x6ab6ff },
   { id: 'dusk', name: 'Dusk',
-    zenith: 0x1b1838, horizon: 0xa8563a, haze: 0x120d12,
-    sun: 0xffbc8c, sunPower: 2.15, sky: 0xc2b0a8, ground: 0x3a2a20, skyPower: 0.9, ambient: 0x342f3a, rim: 0x7a8cff },
+    zenith: 0x3a3560, horizon: 0xd8794c,
+    sun: 0xffc498, sunPower: 2.25, sky: 0xc2b4b0, ground: 0x3a2a20, skyPower: 0.56, ambient: 0x342f3a, at: [-15, 9, 5], air: 0xffa878, airPower: 0.42, mist: 0.4, rim: 0x7a8cff },
   { id: 'night', name: 'Night',
-    zenith: 0x03060d, horizon: 0x1b315a, haze: 0x05080f,
-    sun: 0xa9c6ff, sunPower: 1.85, sky: 0x6f8fc4, ground: 0x181c2a, skyPower: 1.0, ambient: 0x2a3650, rim: 0x54d0ff },
+    zenith: 0x060d1c, horizon: 0x24406e,
+    sun: 0xa9c6ff, sunPower: 1.85, sky: 0x6f8fc4, ground: 0x181c2a, skyPower: 0.62, ambient: 0x2a3650, at: [9, 15, 9], air: 0x3a5a94, airPower: 0.2, mist: 0.36, rim: 0x54d0ff },
   { id: 'dawn', name: 'Dawn',
-    zenith: 0x27304f, horizon: 0xe08a6a, haze: 0x10101a,
-    sun: 0xffd2bf, sunPower: 2.05, sky: 0xd2bac8, ground: 0x30262a, skyPower: 0.92, ambient: 0x34343f, rim: 0x7fc0ff }
+    zenith: 0x4a5a8c, horizon: 0xf0a688,
+    sun: 0xffdcc6, sunPower: 2.05, sky: 0xd2bac8, ground: 0x30262a, skyPower: 0.44, ambient: 0x34343f, at: [15, 10, 6], air: 0xffd2c2, airPower: 0.46, mist: 0.5, rim: 0x7fc0ff }
 ];
 const ROUNDS_PER_PHASE = 3;
 const DOME = 140;            // inside the camera's 200-unit far plane wherever it stands
@@ -56,7 +59,7 @@ function ridgeGeometry(radius, low, high, seed) {
 export function installAtmosphere(game, stage) {
   const backdrop = new THREE.Group();
   backdrop.name = 'atmosphere';
-  const paint = { fog: false, depthWrite: false, depthTest: false, toneMapped: false };
+  const paint = { fog: false, depthWrite: false, depthTest: false };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME, 24, 12),
     new THREE.MeshBasicMaterial({ ...paint, vertexColors: true, side: THREE.BackSide }));
   dome.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(dome.geometry.attributes.position.count * 3), 3));
@@ -79,34 +82,98 @@ export function installAtmosphere(game, stage) {
     rim: stage.scene.children.find((o) => o.isDirectionalLight && o !== stage.sun)
   };
 
-  const state = { phase: null, level: 0, backdrop, lights };
+  const weather = installWeather(stage);
+  const state = { weather, phase: null, level: 0, backdrop, lights };
   function apply(level = game.level) {
     const p = phaseFor(level);
     state.level = level;
-    if (state.phase === p) return p;
-    state.phase = p;
+    const biome = game.biome || BIOMES.highland;
+    if (state.phase === p && state.biome === biome) return p;
+    const moved = state.phase !== p;
+    state.phase = p; state.biome = biome;
+    // The environment's air, lit by the hour.
+    const air = new THREE.Color(p.air), haze = new THREE.Color(biome.haze).multiply(air).multiplyScalar(p.airPower);
+    const horizon = new THREE.Color(p.horizon).lerp(new THREE.Color(biome.haze).multiply(air), 0.35);
     // sky: zenith down to the horizon band, then straight into the haze the fog uses
     const pos = dome.geometry.attributes.position, col = dome.geometry.attributes.color;
-    const low = mix(p.horizon, p.haze, 0.55);
+    const low = mix(horizon, haze, 0.55);
     for (let i = 0; i < pos.count; i++) {
       const h = pos.getY(i) / DOME;
-      const c = h >= 0 ? mix(p.horizon, p.zenith, Math.sqrt(Math.min(1, h / 0.55)))
-        : low.clone().lerp(new THREE.Color(p.haze), Math.min(1, -h / 0.1));
+      const c = h >= 0 ? mix(horizon, p.zenith, Math.sqrt(Math.min(1, h / 0.55)))
+        : low.clone().lerp(haze, Math.min(1, -h / 0.1));
       col.setXYZ(i, c.r, c.g, c.b);
     }
     col.needsUpdate = true;
-    far.material.color.copy(mix(p.haze, p.horizon, 0.42));
-    near.material.color.copy(mix(p.haze, p.horizon, 0.2));
-    if (stage.scene.background?.isColor) stage.scene.background.set(p.haze);
-    stage.scene.fog?.color.set(p.haze);
-    if (lights.sky) { lights.sky.color.set(p.sky); lights.sky.groundColor.set(p.ground); lights.sky.intensity = p.skyPower; }
+    far.material.color.copy(mix(haze, horizon, 0.42));
+    near.material.color.copy(mix(haze, horizon, 0.2));
+    if (stage.scene.background?.isColor) stage.scene.background.copy(haze);
+    stage.scene.fog?.color.copy(haze);
+    if (lights.sky) { lights.sky.color.set(p.sky); lights.sky.groundColor.copy(mix(p.ground, biome.bounce, 0.7)); lights.sky.intensity = p.skyPower; }
     lights.ambient?.color.set(p.ambient);
     if (lights.sun) { lights.sun.color.set(p.sun); lights.sun.intensity = p.sunPower; }
     lights.rim?.color.set(p.rim);
+    const c = (v) => new THREE.Color(v);
+    setWorldAir({
+      mist: haze.clone().lerp(horizon, 0.35), mistDensity: p.mist, glow: c(p.sun), glowPower: 0.28, dust: c(biome.dust), dustAmount: 0.55,
+      shadow: c(biome.grade.shadow), light: c(biome.grade.light), sat: biome.grade.sat, contrast: biome.grade.contrast
+    });
+    stage.setSun(...p.at);
+    stage.setEnvironment({ zenith: p.zenith, horizon, floor: c(biome.bounce).multiply(c(p.sun)).multiplyScalar(0.7), sun: p.sun });
+    if (moved) game.relight?.();
+    weather.set(biome.weather);
     return p;
   }
   state.apply = apply;
   apply();
-  game.on('change', () => { if (game.level !== state.level) apply(); });
+  game.on('change', () => { if (game.level !== state.level || game.biome !== state.biome) apply(); });
   return state;
+}
+
+/*
+ * What drifts through the air: snow, ash and embers, dust, spores, pollen. One draw call of points
+ * in a box that follows the camera; each point's path is worked out in the shader from the time, so
+ * nothing is simulated. Off when the player asks for reduced motion.
+ */
+const DRIFT = {   // fall, sideways drift, sway, size, how bright
+  snow: [1.1, 0.5, 0.5, 0.055, 0.85], ember: [-0.7, 0.35, 0.7, 0.05, 1.6], dust: [0.05, 1.5, 0.3, 0.05, 0.35],
+  spore: [-0.12, 0.2, 0.8, 0.06, 0.7], pollen: [0.06, 0.3, 0.7, 0.035, 0.6]
+};
+function installWeather(stage) {
+  const max = 420, seeds = new Float32Array(max * 3);
+  let s = 11; for (let i = 0; i < seeds.length; i++) { s = (s * 16807) % 2147483647; seeds[i] = s / 2147483647; }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
+  const u = { params: { value: WORLD.params }, center: { value: stage.focus }, drift: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4() }, px: { value: 800 } };
+  const points = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: `uniform vec4 params[ 6 ], drift; uniform vec3 center; uniform float px; varying float show;
+      void main() {
+        float t = params[ 1 ].w; vec3 box = vec3( 44.0, 13.0, 44.0 );
+        vec3 p = position * box;
+        p.y -= t * drift.x * ( 0.6 + position.z * 0.8 );
+        p.x += t * drift.y + sin( t * 0.9 + position.y * 40.0 ) * drift.z;
+        p.z += t * drift.y * 0.4 + cos( t * 0.7 + position.x * 40.0 ) * drift.z;
+        p.xz = mod( p.xz - center.xz, box.xz ) + center.xz - box.xz * 0.5; p.y = mod( p.y, box.y );
+        show = smoothstep( 0.0, 1.0, p.y ) * smoothstep( 13.0, 10.0, p.y );
+        vec4 v = viewMatrix * vec4( p, 1.0 );
+        gl_Position = projectionMatrix * v; gl_PointSize = clamp( drift.w * px / - v.z, 1.0, 9.0 );
+      }`,
+    fragmentShader: `uniform vec4 look; varying float show;
+      void main() { float d = length( gl_PointCoord - 0.5 ); gl_FragColor = vec4( look.rgb, smoothstep( 0.5, 0.1, d ) * show * min( 1.0, look.w ) );
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));
+  points.name = 'weather'; points.frustumCulled = false; points.renderOrder = 5;
+  points.onBeforeRender = (renderer, scene, camera) => { u.px.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); };
+  stage.scene.add(points);
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  return { points, set(w) {
+    const d = DRIFT[w?.kind];
+    points.visible = !!d && !still;
+    if (!d) return;
+    const c = new THREE.Color(w.color).multiplyScalar(Math.max(1, d[4]));
+    geo.setDrawRange(0, Math.min(max, w.count));
+    u.drift.value.set(d[0], d[1], d[2], d[3]); u.look.value.set(c.r, c.g, c.b, d[4]);
+  } };
 }

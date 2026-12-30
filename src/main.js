@@ -1415,6 +1415,7 @@ function layer(name, install) {
 layer('menu', async () => (await import('./menu.js')).installMenu());
 layer('touch', async () => (await import('./touch.js')).installTouch(canvas, stage, { cancelDrag: endDrag }));
 layer('atmosphere', async () => (await import('./atmosphere.js')).installAtmosphere(game, stage));
+layer('contact', async () => (await import('./contact.js')).installContactShadows(game, stage));
 layer('story', async () => (await import('./story.js')).installStory(game, ui));
 layer('mines', async () => (await import('./mines.js')).installMines(game));
 layer('groundfire', async () => (await import('./groundfire.js')).installGroundFire(game));

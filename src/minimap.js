@@ -93,15 +93,16 @@ export class Minimap {
     }
     const data = this.pixels.data;
     const depth = this.game.layout?.depth;
+    const [floor, rock] = this.game.biome?.minimap || [CELL_RGB[CELL.OPEN], [62, 56, 48]];   // each environment has its own colours
     for (let y = 0; y < this.rows; y++) {
       for (let x = 0; x < this.cols; x++) {
         const i = y * this.cols + x;
         const kind = grid.get(x, y);
-        let rgb = CELL_RGB[kind];
+        let rgb = kind === CELL.OPEN || kind === CELL.TOWER ? floor : CELL_RGB[kind];
         if (!rgb) {
           // mountains: darker the deeper into the rock
           const d = depth ? Math.min(1, depth[i] / 10) : 0.6;
-          rgb = [62 - d * 34, 56 - d * 30, 48 - d * 24];
+          rgb = rock.map(v => v * (1 - d * 0.55));
         }
         data[i * 4] = rgb[0]; data[i * 4 + 1] = rgb[1]; data[i * 4 + 2] = rgb[2]; data[i * 4 + 3] = 255;
       }

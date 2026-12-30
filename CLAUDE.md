@@ -39,7 +39,7 @@ Opened this way there is no score API, so the leaderboard is per-browser (localS
 | `src/entities.js` | `Marine` (all player units: marine/goliath/tank/falcon plus the scorcher/deadeye/mender specialists), `Zergling` (all bug strains), `Wall`, `Bunker`, `Scv`, `Core`, `SupplyCrate`, projectiles. |
 | `src/opening.js` | Optional layer. The first half-minute of a round: the hive-to-base camera sweep for new commanders, the "inbound from … in about N seconds" toast, and the round-one field manual steps. |
 | `src/story.js` | Optional layer. The evacuation frame: one Ember Control radio line a round, a convoy for every round held, the result line and share text. Never touches combat or score. |
-| `src/atmosphere.js` | Optional layer. Sky dome, far ridges and the time-of-day palette (lights, fog and background) that turns every three rounds. |
+| `src/atmosphere.js` | Optional layer. Sky dome, far ridges, the weather particles and the time-of-day palette (lights, sun position, haze) that turns every three rounds, multiplied by the environment's own colours. |
 | `src/touch.js` | Optional layer. Two-finger pinch zoom and twist rotate. (Tap-to-order is `touchOrder()` in `main.js`.) |
 | `src/tune.js` | Developer-only layer, loaded only with `?tune` in the address. Sliders over the live look (exposure, sun, rim, fill light, air and colour grade, bloom) built with lil-gui (`vendor/lil-gui-0.21.0.esm.min.js`, MIT). Nothing is saved: Copy values puts the numbers on the clipboard to be written into the code. A control whose light, pass or module is missing hides itself. `tests/browser-tune.cjs` covers it. |
 | `src/skirmish.js` | Optional layer. Skirmish: the setup screen, the `Match` director behind `game.match` (waves on a timer, hive guards, the result and its record) and the start-screen button. Tuning is `SKIRMISH` in config; its styles are `src/skirmish.css`. |
@@ -58,7 +58,13 @@ Opened this way there is no score API, so the leaderboard is per-browser (localS
 | `src/grid.js` | Tile grid, A* for player units, the Hammer's all-terrain route search (`driveSearch`), the shared bug route field, line-of-sight helpers. |
 | `src/levels.js` | Generates the seeded map: 2–4 approaches from 1–4 sides (`attackFronts(level)`) converging on the base, with boulders, rock depth and spires. Early level names come from `LEVELS`. `carveMatch()` builds Skirmish maps from a hive count and size instead of a round. |
 | `src/terrain.js` | The mountain heightfield mesh built from the per-cell rock depth. |
-| `src/scenery.js` | Optional scenery art from `SCENERY_FILES`: rock `.glb` shapes for lane boulders and spires, and photo textures for the canyon floor and mountains (world-space triplanar detail multiplied into the existing colours). A missing file falls back to the procedural rock or painted texture. Sources and licences are in `assets/CREDITS.md`. |
+| `src/scenery.js` | Rock `.glb` shapes from `SCENERY_FILES`, the six textures of each environment (`loadBiome`, `useBiome`) and `surfaced()`, the shader for floor, mountains, loose rock and the land beyond the map. Missing files fall back to plain colours. Sources are in `assets/CREDITS.md`. |
+| `src/biomes.js` | The six environments: textures, mountain shape, lakes, haze, colour grade, weather, minimap colours. `biomeFor(seed, level)` picks one. Looks only, never stats. |
+| `src/worldlight.js` | Patches three.js shader chunks before any material compiles: baked bounce light and mountain shade, haze, mist, colour grade. Must be imported before materials are made. |
+| `src/wear.js` | `worn()`: plate, steel, chitin and soft finishes (edge wear, scratches, grime, dust, rim) for units, bugs and buildings. |
+| `src/props.js` | Trees, grass, crystals, bones, stones and landmarks for one map, instanced per 24-tile section. |
+| `src/finish.js` | The last pass in High: light shafts through mist, tone map, vignette, grain. |
+| `src/contact.js` | Optional layer. Soft shadows under everything in Eco. |
 | `src/config.js` | **All tuning lives here**: map size, costs, unit and bug stats, wave plan, level paths, model files. |
 | `src/models.js` | Procedural low-poly models (units, bugs, buildings, boulders, spires; its Needler and Behemoth are the fallbacks for their files). The four ground strains and both flyers come from the swarm kit (see "Swarm models"). |
 | `src/assets.js` | `makeModel(kind)`: uses a `.glb` from `assets/models/` if present, else the procedural model; team rim light. The infantry (one shared `soldier.glb`) and Vector ship as files; the Hammer tank is the built-in `buildTank()` model again (its `MODEL_FILES` entry was removed Nov 15, 2026, so `assets/models/tank.glb` is no longer loaded); `MODEL_FILES` options repaint materials (`tint`), light them from within (`glow`), drop parts (`hide`), mark promotions (`tierTint`) and name swivelling turret parts (`turret`). Delete a file to get the built-in model back. |
@@ -185,6 +191,23 @@ hive personalities are not.
 - **`browser-skirmish` now fails its last check too** ("a built-up push at wave 9 must be able to
   win": the bot is overrun at waves 6 to 10). It fails the same way on a clean export of `f660c0e`
   (checked Nov 20, 2026), so it comes from balance changes made after the bot was tuned.
+
+## Environments, light and surfaces (Dec 30, 2026)
+
+The owner found the maps boring and repetitive and asked for ten graphics steps, as real as possible.
+
+- **Six environments** (`biomes.js`), all seen before any repeats and never one twice in a row. They change looks only.
+- **Map version 5** adds rock islands that split a lane, arenas and pockets (`carveFeatures`) and wider bends, from a
+  random stream of its own, so versions 1-4 are unchanged (fixtures in `map-widths.mjs`). An island is dropped if any hive
+  could no longer reach the base (`allReach`). `skirmish-maps.mjs` holds the seeds that once broke.
+- **Shared light uniforms travel in arrays** (`WORLD.maps`, `WORLD.params`, `WORLD.grade`) because three.js clones a
+  material's uniforms but copies only the outer array. `USE_FOG` in a shader means "on the battlefield": portraits and
+  build-card thumbnails have no fog. Keep the order of `WORLD.params`; `herolook.js` reads `[5]`.
+- **The bake runs once per map and per time of day** (`game.relight()`). Mountains shade through it, not the shadow map.
+- **Eco stays the default.** It has everything except shadow maps, ambient occlusion, bloom and light shafts.
+- **`game.beyond`** is the land past the map edge: scenery, outside `zoneMesh`, never routed, built or picked on.
+- A new `MAT` or structure material needs `worn()`/`wornModel()`; `clone()` drops the finish, so apply it again.
+- Texture files are cached for a year: change a file, change its `-v1`.
 
 ## Skymother (Nov 18, 2026)
 

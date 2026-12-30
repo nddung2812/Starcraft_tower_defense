@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { MODEL_FILES } from './config.js';
-import { buildBattlecruiser, buildMarine, buildGoliath, buildTank, buildScv, buildBunker, buildBug, buildFalcon, buildSkyhunter, buildScorcher, buildDeadeye, buildMender } from './models.js';
+import { worn, withEdges } from './wear.js';
+import { buildBattlecruiser, buildMarine, buildGoliath, buildTank, buildScv, buildBunker, buildBug, buildFalcon, buildSkyhunter, buildScorcher, buildDeadeye, buildMender, buildPack } from './models.js';
 
 /*
  * Every unit model comes from makeModel(). If a .glb for that unit was found in
@@ -170,23 +171,24 @@ function prepare(gltf, spec) {
   return { src, yaw: spec.yaw ?? Math.PI / 2, k, offset, muzzles, clips, speeds: spec.speeds, height: scaled.y, turret, tiers };
 }
 
-function rimmed(mat, color, strength) {
+const SWARM = new Set(['ultralisk', 'maw', 'broodray', 'skyhunter', 'zergling', 'warrior', 'hopper', 'tanker', 'needler',
+  'warden', 'breacher', 'queen', 'eater', 'skymother', 'talon']);
+/* Low-poly files whose flat panels meet at hard edges: those get a bevel in the shader. */
+const HARD_EDGED = new Set(['goliath', 'falcon']);
+const SOFT = /skin|pants|hair|face|cloth|wood|rubber|wheel/i, STEEL = /grey|steel|metal|black|bore|trim/i;
+
+/** This material for one kind of unit: what it is made of, plus the kind's team-colour rim. */
+function rimmed(mat, kind, color, strength, scale, edges) {
   if (!mat || !(mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial)) return mat;
-  const key = mat.uuid + ':' + color;
+  const swarm = SWARM.has(kind), key = [mat.uuid, color, scale, edges].join(':');
   let m = rimmed.cache.get(key);
   if (m) return m;
   m = mat.clone();
-  const tint = new THREE.Color(color).multiplyScalar(strength);
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.rimColor = { value: tint };
-    shader.fragmentShader = 'uniform vec3 rimColor;\n' + shader.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-      float rimK = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
-      totalEmissiveRadiance += rimColor * pow( rimK, 3.0 );`
-    );
-  };
-  m.customProgramCacheKey = () => 'team-rim';
+  const look = swarm ? 'chitin' : SOFT.test(mat.name) ? 'soft' : STEEL.test(mat.name) ? 'steel' : 'armor';
+  if (swarm) { m.metalness = 0; m.roughness = Math.min(m.roughness, 0.4); }
+  else if (look === 'soft') { m.metalness = 0; m.roughness = 0.82; }
+  else if (mat.name) { m.metalness = Math.max(m.metalness, look === 'steel' ? 0.8 : 0.5); m.roughness = Math.min(m.roughness, 0.42); }
+  worn(m, look, { scale, edges, rim: new THREE.Color(color).multiplyScalar(strength) });
   rimmed.cache.set(key, m);
   return m;
 }
@@ -195,11 +197,18 @@ rimmed.cache = new Map();
 function applyRim(root, kind) {
   const rim = RIM[kind];
   if (!rim) return;
+  root.updateMatrixWorld(true);
+  const bind = new THREE.Matrix4();
   root.traverse((o) => {
     if (!o.isMesh || !o.material || o.material.transparent) return;
+    // How big one unit of this part's geometry is on the finished model; files store points at any size.
+    const bones = o.isSkinnedMesh && o.skeleton;
+    const size = (bones ? bind.multiplyMatrices(bones.bones[0].matrixWorld, bones.boneInverses[0]).multiply(o.bindMatrix) : o.matrixWorld).getMaxScaleOnAxis();
+    const scale = Number(size.toPrecision(2)), edges = !!root.userData.fromFile && HARD_EDGED.has(kind);
+    if (edges) o.geometry = withEdges(o.geometry);
     o.material = Array.isArray(o.material)
-      ? o.material.map((mm) => rimmed(mm, rim[0], rim[1]))
-      : rimmed(o.material, rim[0], rim[1]);
+      ? o.material.map((mm) => rimmed(mm, kind, rim[0], rim[1], scale, edges))
+      : rimmed(o.material, kind, rim[0], rim[1], scale, edges);
   });
 }
 
@@ -229,11 +238,23 @@ function instance(kind, L, tier = 0) {
   if (L.tiers) paintTier(model, L.tiers, tier);
 
   const turn = new THREE.Group();
+  const back = model.getObjectByName('Torso');
   turn.rotation.y = L.yaw;
   turn.add(model);
   const fit = new THREE.Group();
   fit.scale.setScalar(L.k);
   fit.add(turn);
+
+  // Role gear rides on the spine bone, so it moves with the body.
+  const pack = back?.isBone && buildPack(kind);
+  if (pack) {
+    fit.updateMatrixWorld(true);
+    const at = back.getWorldPosition(new THREE.Vector3());
+    pack.position.set(at.x - 0.06, at.y + 0.13, at.z);
+    pack.rotation.y = -0.37;      // the body stands turned from the gun it aims
+    pack.updateMatrixWorld(true);
+    back.attach(pack);
+  }
 
   const root = new THREE.Group();
   const torso = new THREE.Group();

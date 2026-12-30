@@ -41,8 +41,8 @@ function rockDepth(cols, rows, isWalkable) {
 }
 
 const SECTORS = ['Ash Flats', 'Red Gully', 'Shale Run', 'Dust Basin', 'Scar Ridge', 'Cinder Pass', 'Hollow Reach', 'Iron Wash', 'Broken Mesa', 'Last Light'];
-export const MAP_VERSION = 4;
-export const SUPPORTED_MAP_VERSIONS = [1, 2, 3, MAP_VERSION];
+export const MAP_VERSION = 5;
+export const SUPPORTED_MAP_VERSIONS = [1, 2, 3, 4, MAP_VERSION];
 
 /** How many sides of the base the swarm attacks from. Harder rounds open more fronts. */
 export function attackFronts(level) { return level <= 6 ? 1 : level <= 15 ? 2 : level <= 20 ? 3 : 4; }
@@ -162,7 +162,7 @@ export function carveLevel(level, seed, version = MAP_VERSION) {
   const routeCount = version < 3 ? (level <= 5 ? 1 : level <= 15 ? 2 : 3) : mapDimensions(level).routeCount;
   const rng = mulberry32((seed ^ Math.imul(level, 0x9e3779b1)) >>> 0);
   const plan = version >= 4 ? planFronts(level, cols, rng) : null;
-  return plan ? finishLevel(level, seed, version, rng, carveFronts(level, seed, cols, rng, plan))
+  return plan ? finishLevel(level, seed, version, rng, carveFronts(level, seed, cols, rng, plan, version))
     : finishLevel(level, seed, version, rng, carveWestern(level, seed, version, rng, cols, rows, routeCount));
 }
 
@@ -230,12 +230,14 @@ export function carveMatch(seed, { hives, size }) {
 }
 
 /** Approaches from one or more sides, each built in its own frame. */
-function carveFronts(level, seed, n, rng, plan) {
+function carveFronts(level, seed, n, rng, plan, version = MAP_VERSION) {
   const { core } = plan;
   const key = (x, y) => y * n + x;
   const open = new Set(), protectedRoute = new Set();
   const shapes = [[1, -0.8, 0.4], [-0.6, 1, -0.5], [0.4, 1, 0.6], [-0.4, -1, -0.6]];
-  const paths = [], spawns = [];
+  const paths = [], spawns = [], tracks = [];
+  // Version 5 draws from its own stream, so version 4 maps keep every random number they had.
+  const extra = version >= 5 ? mulberry32((seed ^ Math.imul(level + 17, 0xc2b2ae35)) >>> 0) : null;
   plan.lanes.forEach((lane, index) => {
     const { side, entry } = lane;
     const [bu, bv] = baseFrom(side, n, core);
@@ -246,29 +248,110 @@ function carveFronts(level, seed, n, rng, plan) {
     const bend = lane.flank ? 2 + rng() : 3 + rng() * 2;
     const points = [0.24 * length, 0.44 * length, convergence].map((u, i) =>
       [u, entry + shape[i] * bend + (rng() - 0.5) * 2]);
+    if (extra) for (const p of points) {
+      // Some stretches run nearly straight, others swing wide.
+      p[1] = Math.max(6, Math.min(n - 6, entry + (p[1] - entry) * (0.5 + extra() * 1.0)));
+    }
     const path = [[3.5, entry + 0.5], ...points, [length - lane.join, bv + 1], [bu + 1, bv + 1]];
     const widths = canyonWidths(length, mulberry32((seed ^ Math.imul(level, 0x9e3779b1) ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0), convergence);
     const mark = (set, u, v) => {
       const [x, y] = cellFrom(side, n, u, v);
       if (x >= 1 && y >= 1 && x < n - 1 && y < n - 1) set.add(key(x, y));
     };
+    const track = new Set();
+    tracks.push({ cells: track, path, widths, mark, side, convergence });
+    let before = null;
     for (let u = 1; u <= Math.min(n - 2, bu + 3); u++) {
       const center = centerAt(path, u + 0.5);
       const width = u + 0.5 < convergence ? widths[u]
         : Math.max(widths[u], Math.round(widths[u] * Math.hypot(1, center.slope)));
       const bottom = Math.round(center.y - width / 2);
       const spine = Math.round(center.y - 1);
-      for (let v = bottom; v < bottom + width; v++) mark(open, u, v);
+      for (let v = bottom; v < bottom + width; v++) { mark(open, u, v); mark(track, u, v); }
       mark(protectedRoute, u, spine);
       mark(protectedRoute, u, spine + 1);
+      // A lane that swings hard can step sideways further than it is wide: join it to the column before.
+      if (extra && before !== null) for (let v = Math.min(before, spine); v <= Math.max(before, spine) + 1; v++) {
+        for (const set of [open, track, protectedRoute]) mark(set, u, v);
+      }
+      before = spine;
     }
     paths.push(path.map(([u, v]) => pointFrom(side, n, u, v)));
     const [x, y] = cellFrom(side, n, 3, entry);
     spawns.push({ x, y });
   });
   const sides = plan.lanes.map(l => l.side);
+  const islands = extra ? carveFeatures(n, extra, tracks, open, protectedRoute, spawns, core) : [];
   return { cols: n, rows: n, routeCount: plan.lanes.length, core, spawns, paths, open, protectedRoute,
-    sides, fronts: plan.fronts, front: TOWARD[plan.primary] };
+    sides, fronts: plan.fronts, front: TOWARD[plan.primary], islands };
+}
+
+/** Can every hive still walk to the base over open cells? */
+function allReach(n, open, starts, base) {
+  const from = [...open].find((k) => Math.abs(k % n - base.x) <= 2 && Math.abs(Math.floor(k / n) - base.y) <= 2);
+  const seen = new Set([from]), queue = [from];
+  for (let i = 0; i < queue.length; i++) {
+    const k = queue[i];
+    for (const next of [k - 1, k + 1, k - n, k + n]) if (open.has(next) && !seen.has(next)) { seen.add(next); queue.push(next); }
+  }
+  return starts.every(s => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has((s.y + dy) * n + s.x + dx)));
+}
+
+/**
+ * Version 5: what stops one canyon looking and playing like the next. Along each approach, short of
+ * where the approaches meet: an island of rock that splits the lane in two, an open arena, or a
+ * pocket in the canyon wall to dig in. A feature that would touch another approach is left out, so
+ * lanes stay as separate as the plan made them. Returns the islands, in map cells.
+ */
+function carveFeatures(n, rng, tracks, open, protectedRoute, starts, base) {
+  const islands = [];
+  const xy = (k) => [k % n, Math.floor(k / n)];
+  const first = Math.floor(rng() * 3);
+  tracks.forEach((lane, index) => {
+    const from = 12, to = lane.convergence - 5;
+    if (to - from < 8) return;
+    // Two features on a short approach, three on a long one, in a different order per lane.
+    const slots = to - from > 34 ? 3 : 2;
+    const kinds = ['island', 'arena', 'pocket'];
+    for (let slot = 0; slot < slots; slot++) {
+      const kind = kinds[(first + index + slot) % 3];
+      const span = (to - from) / slots;
+      const u = Math.round(from + span * (slot + 0.3 + rng() * 0.4));
+      const center = centerAt(lane.path, u + 0.5).y;
+      const wide = kind === 'island' ? 5 + rng() * 1.2 : kind === 'arena' ? 4 + rng() * 1.2 : 2.7;
+      const long = kind === 'island' ? 5.8 + rng() * 1.8 : kind === 'arena' ? 4.6 + rng() * 1.8 : 3;
+      const v = kind === 'pocket' ? center + (rng() < 0.5 ? -1 : 1) * (lane.widths[u] / 2 + 1.6) : center;
+      const cells = new Set(), core = new Set();
+      for (let du = -Math.ceil(long); du <= Math.ceil(long); du++) {
+        for (let dv = -Math.ceil(wide) - 1; dv <= Math.ceil(wide) + 1; dv++) {
+          const cu = u + du, cv = Math.floor(v) + dv;
+          const pu = du, pv = cv + 0.5 - v;
+          if ((pu / long) ** 2 + (pv / wide) ** 2 > 1) continue;
+          lane.mark(cells, cu, cv);
+          // Three clear tiles on either side of the rock, whatever the ellipse rounds to.
+          if (kind === 'island' && (pu / (long - 3.2)) ** 2 + (pv / (wide - 3.2)) ** 2 <= 1) lane.mark(core, cu, cv);
+        }
+      }
+      const clash = tracks.some(other => other !== lane && [...cells].some(k => {
+        const [x, y] = xy(k);
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          if (other.cells.has((y + dy) * n + x + dx)) return true;
+        }
+        return false;
+      }));
+      // At the map's edge half the ellipse is missing, so there would be no way round one side.
+      if (clash || (kind === 'island' && (v - wide < 2 || v + wide > n - 2))) continue;
+      for (const k of cells) { open.add(k); lane.cells.add(k); }
+      if (!core.size) continue;
+      for (const k of core) open.delete(k);
+      if (!allReach(n, open, starts, base)) { for (const k of core) open.add(k); continue; }
+      for (const k of cells) protectedRoute.add(k);       // no boulders in the two halves of a split lane
+      for (const k of core) protectedRoute.delete(k);
+      const at = [...core].map(xy);
+      islands.push({ x: at.reduce((s, c) => s + c[0], 0) / at.length + 0.5, y: at.reduce((s, c) => s + c[1], 0) / at.length + 0.5, cells: at.length });
+    }
+  });
+  return islands;
 }
 
 /** Versions 1-3: every hive on the western edge, the base on the eastern one. */
@@ -333,7 +416,7 @@ function carveWestern(level, seed, version, rng, cols, rows, routeCount) {
 
 /** Shared by every map version: clearings, boulders, rock depth, peaks and the briefing. */
 function finishLevel(level, seed, version, rng, carved) {
-  const { cols, rows, routeCount, core, spawns, paths, open, protectedRoute, sides, fronts, front } = carved;
+  const { cols, rows, routeCount, core, spawns, paths, open, protectedRoute, sides, fronts, front, islands = [] } = carved;
   const key = (x,y) => y * cols + x;
   const spawn = spawns[0];
   const carve = (cx,cy,r) => {
@@ -405,6 +488,6 @@ function finishLevel(level, seed, version, rng, carved) {
     cols, rows, routeCount, paths, name, mapVersion: version,
     blurb: `${cols}×${rows} battlefield. ${routeCount} attack ${routeCount === 1 ? 'route converges' : 'routes converge'} on your base from ${from}. ${named.length > 1 ? 'Defend every side.' : 'Defend every approach.'}`,
     open: [...open].map((k) => [k % cols, Math.floor(k / cols)]),
-    spawn, spawns, core, peaks, boulders, depth, focus, sides, fronts, front
+    spawn, spawns, core, peaks, boulders, depth, focus, sides, fronts, front, islands
   };
 }

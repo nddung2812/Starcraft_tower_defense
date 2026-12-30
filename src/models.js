@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { worn, wornModel } from './wear.js';
 
 /* ------------------------------------------------------------------ */
 /*  Materials — CMC-300 armour, sampled off the painted miniature      */
@@ -17,7 +18,7 @@ export const MAT = {
   tankBlue: new THREE.MeshStandardMaterial({ color: 0x9ad4ff, emissive: 0x3aa6ff, emissiveIntensity: 2.4 }),
   hazard: new THREE.MeshStandardMaterial({ color: 0xe2b423, metalness: 0.45, roughness: 0.48 }),
   steel: new THREE.MeshStandardMaterial({ color: 0xa7b0b5, metalness: 0.9, roughness: 0.32 }),
-  steelDark: new THREE.MeshStandardMaterial({ color: 0x4a545b, metalness: 0.85, roughness: 0.42 }),
+  steelDark: new THREE.MeshStandardMaterial({ color: 0x4a545b, metalness: 0.6, roughness: 0.45 }),
   gunmetal: new THREE.MeshStandardMaterial({ color: 0x2e363c, metalness: 0.8, roughness: 0.5 }),
   visor: new THREE.MeshStandardMaterial({
     color: 0xf0b23c, metalness: 1, roughness: 0.08,
@@ -35,7 +36,7 @@ export const MAT = {
   acid: new THREE.MeshStandardMaterial({ color: 0xb6ff3a, emissive: 0x86e010, emissiveIntensity: 2.2, roughness: 0.35 }),
   scv: new THREE.MeshStandardMaterial({ color: 0xe2b13c, metalness: 0.4, roughness: 0.5 }),
 
-  wall: new THREE.MeshStandardMaterial({ color: 0x6d777d, metalness: 0.75, roughness: 0.55 }),
+  wall: new THREE.MeshStandardMaterial({ color: 0x6d777d, metalness: 0.38, roughness: 0.55 }),
   wallTrim: new THREE.MeshStandardMaterial({ color: 0xe8a72c, metalness: 0.5, roughness: 0.5 }),
   rock: new THREE.MeshStandardMaterial({ color: 0x6a6256, metalness: 0.08, roughness: 0.96 }),
   rockDark: new THREE.MeshStandardMaterial({ color: 0x3c3832, metalness: 0.06, roughness: 1 }),
@@ -44,6 +45,11 @@ export const MAT = {
   coreGlow: new THREE.MeshStandardMaterial({ color: 0x9ae8ff, emissive: 0x3cc8ff, emissiveIntensity: 3 }),
   creep: new THREE.MeshStandardMaterial({ color: 0x3d1646, metalness: 0.1, roughness: 0.9 })
 };
+
+// The shared materials used by buildings and props carry their finish themselves. Units and bugs get
+// theirs, with the team rim, in assets.js.
+for (const name of ['armor', 'armorLit', 'olive', 'oliveDark', 'hazard', 'steel', 'steelDark', 'gunmetal', 'scv', 'wall', 'wallTrim']) worn(MAT[name], 'armor');
+for (const name of ['flesh', 'fleshDark', 'creep']) worn(MAT[name], 'chitin');
 
 const box = (w, h, d, r = 0.025, s = 2) => new RoundedBoxGeometry(w, h, d, s, Math.min(r * 1.35, Math.min(w, h, d) / 2.05));
 
@@ -56,8 +62,9 @@ function mesh(geo, mat, x = 0, y = 0, z = 0) {
 }
 
 function merged(parts) {
+  const mixed = parts.some(([g]) => g.index) && parts.some(([g]) => !g.index);
   const geos = parts.map(([g, m]) => {
-    const c = g.clone();
+    const c = mixed && g.index ? g.toNonIndexed() : g.clone();
     c.applyMatrix4(m);
     c.deleteAttribute('uv');
     return c;
@@ -533,7 +540,7 @@ function zergLegGeometry() {
 /*  Geometry is built once per strain and shared by every bug.         */
 /* ------------------------------------------------------------------ */
 
-const SWARM_SHELL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.2 });
+const SWARM_SHELL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0 });
 const SWARM_GLOW = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 const SWARM_WING = new THREE.MeshStandardMaterial({
   vertexColors: true, transparent: true, opacity: 0.62, side: THREE.DoubleSide, roughness: 0.3, metalness: 0.1, depthWrite: false
@@ -1071,51 +1078,94 @@ export function buildBug(breed) {
 /*  STRUCTURES                                                         */
 /* ------------------------------------------------------------------ */
 
-export function buildWall() {
-  const g = new THREE.Group();
-  const paint = MAT.wall.clone();
-  const slab = mesh(box(0.88, 0.62, 0.88, 0.06, 3), paint, 0, 0.31, 0);
-  g.add(slab);
-  const stripe = mesh(box(0.9, 0.12, 0.9, 0.02), MAT.wallTrim, 0, 0.44, 0);
-  g.add(stripe);
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    g.add(mesh(box(0.12, 0.66, 0.12, 0.03), MAT.steelDark, x * 0.38, 0.33, z * 0.38));
+/** A straight-sided drum with every hard edge cut back, so it catches a line of light. Base on y = 0. */
+function chamfered(r0, r1, h, sides, cut = 0.03) {
+  const at = (r, y) => new THREE.Vector2(r, y);
+  const lathe = new THREE.LatheGeometry([at(0.001, 0), at(r0 - cut, 0), at(r0, cut), at(r1, h - cut), at(r1 - cut, h), at(0.001, h)], sides, Math.PI / sides);
+  const g = lathe.toNonIndexed();
+  g.computeVertexNormals();      // flat faces: the chamfer does the rounding
+  return g;
+}
+/** A rounded block whose top is narrower than its foot. */
+function battered(w, h, d, top, r = 0.05) {
+  const g = new RoundedBoxGeometry(w, h, d, 3, r), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = 1 - (1 - top) * (p.getY(i) / h + 0.5);
+    p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k);
   }
+  g.computeVertexNormals();
+  return g;
+}
+
+let wallParts = null;
+/* One barrier segment: a battered plate block on a footing, braced at the corners, with a recessed
+ * panel and hazard chevrons on every side and an armoured cap. Four draw calls, one shared shape. */
+function wallGeometry() {
+  const plate = [], dark = [], trim = [], lamp = [];
+  const face = (i, m) => new THREE.Matrix4().makeRotationY(i * Math.PI / 2).multiply(m);
+  plate.push([battered(0.86, 0.5, 0.86, 0.84), T(0, 0.33, 0)]);
+  plate.push([battered(0.6, 0.09, 0.6, 0.86, 0.03), T(0, 0.615, 0)]);
+  dark.push([box(0.94, 0.13, 0.94, 0.035, 3), T(0, 0.065, 0)]);
+  dark.push([box(0.7, 0.05, 0.7, 0.02), T(0, 0.575, 0)]);
+  for (let i = 0; i < 4; i++) {
+    // corner brace, leaning in with the wall
+    dark.push([battered(0.17, 0.56, 0.17, 0.8, 0.035), face(i, TR(0.365, 0.33, 0.365, -0.07, 0, 0.07))]);
+    trim.push([box(0.175, 0.05, 0.175, 0.02), face(i, TR(0.375, 0.2, 0.375, -0.07, 0, 0.07))]);
+    // panel, set into a frame
+    const lean = 0.137;
+    dark.push([box(0.46, 0.25, 0.03, 0.012), face(i, TR(0, 0.36, 0.392, -lean, 0, 0))]);
+    for (let k = -2; k <= 2; k++) trim.push([box(0.045, 0.15, 0.014, 0.005, 1), face(i, TR(k * 0.088, 0.365, 0.408, -lean, 0, 0).multiply(new THREE.Matrix4().makeRotationZ(-0.5)))]);
+    lamp.push([box(0.075, 0.022, 0.02, 0.006, 1), face(i, TR(0, 0.515, 0.372, -lean, 0, 0))]);
+  }
+  return { plate: merged(plate), dark: merged(dark), trim: merged(trim), lamp: merged(lamp) };
+}
+const WALL_LAMP = new THREE.MeshStandardMaterial({ color: 0xbfefff, emissive: 0x4cc8ff, emissiveIntensity: 1.8 });
+
+export function buildWall() {
+  const g = new THREE.Group(), parts = wallParts ||= wallGeometry();
+  const paint = worn(MAT.wall.clone(), 'armor');
+  g.add(mesh(parts.plate, paint), mesh(parts.dark, MAT.steelDark), mesh(parts.trim, MAT.wallTrim), mesh(parts.lamp, WALL_LAMP));
   g.userData.paint = paint;
   return g;
 }
 
-export function buildBunker() {
-  const g = new THREE.Group();
-  const paint = MAT.wall.clone();
-  const red = new THREE.MeshStandardMaterial({ color: 0xa51c28, metalness: 0.65, roughness: 0.38 });
-  // Low octagonal fort with sloped armour and a central armoured dome.
-  g.add(mesh(new THREE.CylinderGeometry(0.55, 0.68, 0.22, 8), MAT.steelDark, 0, 0.11, 0));
-  g.add(mesh(new THREE.CylinderGeometry(0.43, 0.57, 0.23, 8), paint, 0, 0.32, 0));
-  const dome = mesh(new THREE.SphereGeometry(0.39, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), paint, 0, 0.42, 0);
-  dome.scale.y = 0.6;
-  g.add(dome);
+const BUNKER_RED = worn(new THREE.MeshStandardMaterial({ color: 0xa51c28, metalness: 0.65, roughness: 0.38 }), 'armor');
+let bunkerParts = null;
+/* An octagonal fort: footing, sloped walls with a lit firing slit in every other face, armour
+ * shutters bolted over the shoulders, and a segmented dome with a hatch. */
+function bunkerGeometry() {
+  const plate = [], dark = [], red = [], slit = [];
+  const at = (i, m) => new THREE.Matrix4().makeRotationY(-i * Math.PI / 4).multiply(m);
+  dark.push([chamfered(0.7, 0.66, 0.13, 8, 0.03), T(0, 0, 0)]);
+  plate.push([chamfered(0.62, 0.47, 0.3, 8, 0.035), T(0, 0.12, 0)]);
+  dark.push([chamfered(0.44, 0.41, 0.07, 8, 0.02), T(0, 0.4, 0)]);
+  plate.push([chamfered(0.4, 0.27, 0.15, 8, 0.03), T(0, 0.45, 0)]);
+  plate.push([chamfered(0.25, 0.15, 0.07, 8, 0.02), T(0, 0.585, 0)]);
+  dark.push([chamfered(0.12, 0.1, 0.04, 8, 0.012), T(0, 0.65, 0)]);
   for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4;
-    const plate = mesh(box(0.25, 0.055, 0.23, 0.015), MAT.gunmetal, Math.cos(a) * 0.47, 0.36, Math.sin(a) * 0.47);
-    plate.rotation.y = -a;
-    plate.rotation.z = -0.4;
-    g.add(plate);
-    const stripe = mesh(box(0.14, 0.025, 0.045, 0.006), red, Math.cos(a) * 0.53, 0.28, Math.sin(a) * 0.53);
-    stripe.rotation.y = -a;
-    g.add(stripe);
+    const lean = 0.46;
+    dark.push([battered(0.07, 0.3, 0.1, 0.8, 0.02), new THREE.Matrix4().makeRotationY(-(i + 0.5) * Math.PI / 4).multiply(TR(0.585, 0.24, 0, 0, 0, lean))]);
+    plate.push([box(0.05, 0.16, 0.25, 0.018, 3), at(i, TR(0.575, 0.21, 0, 0, 0, lean))]);
+    red.push([box(0.02, 0.03, 0.2, 0.007, 1), at(i, TR(0.578, 0.265, 0, 0, 0, lean))]);
+    if (i % 2 === 0) slit.push([box(0.02, 0.026, 0.17, 0.006, 1), at(i, TR(0.502, 0.375, 0, 0, 0, lean))]);
   }
-  g.add(mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.025, 8), MAT.gunmetal, 0, 0.66, 0));
-  g.add(mesh(box(0.16, 0.028, 0.045), red, 0, 0.68, 0));
-  g.add(mesh(box(0.045, 0.028, 0.16), red, 0, 0.68, 0));
+  red.push([box(0.15, 0.02, 0.04, 0.006, 1), T(0, 0.692, 0)], [box(0.04, 0.02, 0.15, 0.006, 1), T(0, 0.692, 0)]);
+  return { plate: merged(plate), dark: merged(dark), red: merged(red), slit: merged(slit) };
+}
+const BUNKER_SLIT = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa040, emissiveIntensity: 1.7 });
+
+export function buildBunker() {
+  const g = new THREE.Group(), parts = bunkerParts ||= bunkerGeometry();
+  const paint = worn(MAT.wall.clone(), 'armor');
+  g.add(mesh(parts.plate, paint), mesh(parts.dark, MAT.steelDark), mesh(parts.red, BUNKER_RED), mesh(parts.slit, BUNKER_SLIT));
   const cannons = [];
   for (const side of [-1, 1]) {
-    g.add(mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.08, 12), MAT.steelDark, 0.12, 0.55, side * 0.3));
+    g.add(mesh(chamfered(0.18, 0.15, 0.09, 12, 0.02), MAT.steelDark, 0.12, 0.5, side * 0.3));
     const cannon = new THREE.Group();
     cannon.position.set(0.12, 0.65, side * 0.3);
-    cannon.add(mesh(box(0.25, 0.17, 0.2, 0.025), paint, 0, 0, 0));
-    const barrel = mesh(box(0.4, 0.075, 0.085, 0.008), MAT.gunmetal, 0.27, 0, 0);
-    barrel.add(mesh(box(0.07, 0.1, 0.11, 0.008), MAT.steelDark, 0.17, 0, 0));
+    cannon.add(mesh(battered(0.27, 0.17, 0.21, 0.8, 0.03), paint, 0, 0, 0));
+    const barrel = mesh(box(0.4, 0.075, 0.085, 0.018), MAT.gunmetal, 0.27, 0, 0);
+    barrel.add(mesh(box(0.07, 0.1, 0.11, 0.018), MAT.steelDark, 0.17, 0, 0));
     cannon.add(barrel);
     const light = mesh(box(0.035, 0.035, 0.07), new THREE.MeshStandardMaterial({ color: 0xc32b35, emissive: 0xff2638, emissiveIntensity: 0.15 }), 0.02, 0.09, 0);
     cannon.add(light);
@@ -1127,12 +1177,54 @@ export function buildBunker() {
   return g;
 }
 
+let rigParts = null;
+/* The Patch Rig: a tracked cab with a raised repair arm, so it never reads as a crate. */
+function rigGeometry() {
+  const paint = [], steel = [], dark = [], lamp = [];
+  for (const s of [-1, 1]) {
+    dark.push([box(0.5, 0.15, 0.11, 0.05, 3), T(-0.02, 0.085, s * 0.19)]);
+    for (let i = 0; i < 4; i++) steel.push([new THREE.CylinderGeometry(0.04, 0.04, 0.125, 9).rotateX(Math.PI / 2), T(-0.19 + i * 0.115, 0.075, s * 0.19)]);
+    paint.push([box(0.44, 0.03, 0.14, 0.012), T(-0.02, 0.175, s * 0.18)]);
+  }
+  dark.push([box(0.44, 0.09, 0.27, 0.02), T(-0.02, 0.15, 0)]);
+  paint.push([battered(0.23, 0.2, 0.29, 0.82, 0.035), T(0.1, 0.29, 0)]);            // cab
+  dark.push([box(0.02, 0.09, 0.2, 0.008), TR(0.205, 0.315, 0, 0, 0, 0.18)]);         // windscreen
+  paint.push([box(0.2, 0.1, 0.28, 0.025), T(-0.15, 0.235, 0)]);                      // tool bed
+  for (const s of [-1, 1]) steel.push([new THREE.CylinderGeometry(0.04, 0.04, 0.17, 10).rotateZ(Math.PI / 2), T(-0.16, 0.31, s * 0.09)]);
+  steel.push([chamfered(0.07, 0.055, 0.06, 10, 0.012), T(-0.05, 0.29, 0)]);
+  paint.push([box(0.055, 0.3, 0.055, 0.015), TR(-0.1, 0.45, 0, 0, 0, 0.35)]);        // arm: up and back, then out over the front
+  dark.push([new THREE.CylinderGeometry(0.042, 0.042, 0.08, 10).rotateX(Math.PI / 2), T(-0.152, 0.59, 0)]);
+  paint.push([box(0.4, 0.045, 0.045, 0.014), TR(0.035, 0.585, 0, 0, 0, -0.06)]);
+  steel.push([new THREE.CylinderGeometry(0.012, 0.022, 0.11, 8), T(0.23, 0.52, 0)]);
+  lamp.push([new THREE.SphereGeometry(0.02, 8, 6), T(0.23, 0.46, 0)], [box(0.03, 0.03, 0.05, 0.008, 1), T(0.1, 0.405, 0.08)], [box(0.03, 0.03, 0.05, 0.008, 1), T(0.1, 0.405, -0.08)]);
+  return [[merged(paint), MAT.scv], [merged(steel), MAT.steel], [merged(dark), MAT.gunmetal], [merged(lamp), WALL_LAMP]];
+}
+
+/* What each infantry role carries on its back, so its outline alone names it: a radio with a whip
+ * aerial, twin fuel tanks, a folded sensor vane, a field-hospital pack. Soldier units, back = -X,
+ * the origin between the shoulder blades. */
+const packs = {};
+export function buildPack(kind) {
+  const tank = (z) => [new THREE.CapsuleGeometry(0.095, 0.24, 4, 10), T(-0.17, 0.02, z)];
+  const make = {
+    marine: () => [[merged([[box(0.13, 0.24, 0.26, 0.03), T(-0.13, 0, 0)], [box(0.05, 0.1, 0.2, 0.015), T(-0.21, -0.04, 0)]]), MAT.armor],
+      [merged([[new THREE.CylinderGeometry(0.006, 0.012, 0.52, 5), TR(-0.15, 0.34, 0.1, 0, 0, 0.22)]]), MAT.steelDark]],
+    scorcher: () => [[merged([tank(0.105), tank(-0.105)]), MAT.hazard],
+      [merged([[box(0.08, 0.1, 0.34, 0.02), T(-0.14, -0.04, 0)], [new THREE.TorusGeometry(0.105, 0.018, 6, 12, Math.PI), TR(-0.17, 0.21, 0, 0, Math.PI / 2, 0)]]), MAT.gunmetal]],
+    deadeye: () => [[merged([[box(0.08, 0.36, 0.13, 0.025), T(-0.12, 0.02, 0)]]), MAT.gunmetal],
+      [merged([[box(0.022, 0.46, 0.13, 0.01), TR(-0.22, 0.2, 0.09, 0.3, 0, 0.45)], [box(0.022, 0.46, 0.13, 0.01), TR(-0.22, 0.2, -0.09, -0.3, 0, 0.45)]]), MAT.steel]],
+    mender: () => [[merged([[box(0.2, 0.38, 0.36, 0.045, 3), T(-0.17, 0, 0)]]), MAT.decal],
+      [merged([[box(0.02, 0.2, 0.065, 0.006, 1), T(-0.275, 0.02, 0)], [box(0.02, 0.065, 0.2, 0.006, 1), T(-0.275, 0.02, 0)]]), MAT.lampGreen]]
+  }[kind];
+  if (!make) return null;
+  const g = new THREE.Group();
+  for (const [geo, mat] of packs[kind] ||= make()) g.add(mesh(geo, mat));
+  return g;
+}
+
 export function buildScv() {
   const g = new THREE.Group();
-  g.add(mesh(box(0.46, 0.22, 0.36, 0.04), MAT.scv, 0, 0.2, 0));
-  g.add(mesh(box(0.18, 0.14, 0.22, 0.03), MAT.steel, 0.16, 0.32, 0));
-  g.add(mesh(box(0.16, 0.08, 0.1, 0.02), MAT.gunmetal, 0.36, 0.16, 0));
-  for (const s of [-1, 1]) g.add(mesh(box(0.36, 0.09, 0.1, 0.02), MAT.steelDark, 0, 0.06, s * 0.18));
+  for (const [geo, mat] of rigParts ||= rigGeometry()) g.add(mesh(geo, mat));
   return g;
 }
 
@@ -1148,7 +1240,7 @@ export function buildCore(level = 0) {
   const red = new THREE.MeshStandardMaterial({ color: 0xc22830, metalness: 0.5, roughness: 0.4 });
 
   // segmented foundation skirt
-  g.add(mesh(new THREE.CylinderGeometry(0.98, 1.05, 0.22, 32), dark, 0, 0.11, 0));
+  g.add(mesh(chamfered(1.06, 0.98, 0.22, 24, 0.045), dark, 0, 0, 0));
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const block = mesh(box(0.34, 0.34, 0.22, 0.04), hull, Math.cos(a) * 0.86, 0.2, Math.sin(a) * 0.86);
@@ -1157,11 +1249,11 @@ export function buildCore(level = 0) {
   }
 
   // main drum and the red armour band
-  g.add(mesh(new THREE.CylinderGeometry(0.74, 0.8, 0.46, 32), hull, 0, 0.52, 0));
+  g.add(mesh(chamfered(0.8, 0.74, 0.46, 24, 0.045), hull, 0, 0.29, 0));
   const band = mesh(new THREE.TorusGeometry(0.76, 0.05, 8, 24), red, 0, 0.66, 0);
   band.rotation.x = Math.PI / 2;
   g.add(band);
-  g.add(mesh(new THREE.CylinderGeometry(0.6, 0.66, 0.16, 32), dark, 0, 0.82, 0));
+  g.add(mesh(chamfered(0.67, 0.6, 0.16, 24, 0.035), dark, 0, 0.74, 0));
 
   // dome
   const dome = mesh(new THREE.SphereGeometry(0.5, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), hull, 0, 0.88, 0);
@@ -1193,7 +1285,7 @@ export function buildCore(level = 0) {
   const gunmetal = new THREE.MeshStandardMaterial({ color: 0x1b2229, metalness: 0.9, roughness: 0.3 });
   // Not tone mapped: these have to read as lit in Eco graphics, which has no bloom.
   const laserCore = new THREE.MeshBasicMaterial({ color: LASER_CORE_OFF, toneMapped: false });
-  g.add(mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.14, 24), dark, 0, 1.17, 0));
+  g.add(mesh(chamfered(0.46, 0.4, 0.14, 16, 0.03), dark, 0, 1.1, 0));
   const race = mesh(new THREE.TorusGeometry(0.4, 0.016, 6, 32), laserCore, 0, 1.25, 0);
   race.rotation.x = Math.PI / 2;
   g.add(race);
@@ -1201,7 +1293,7 @@ export function buildCore(level = 0) {
   const laserTurret = new THREE.Group();
   laserTurret.position.y = 1.5;
   laserTurret.rotation.y = Math.PI;
-  laserTurret.add(mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.2, 8), hull, -0.1, -0.13, 0));
+  laserTurret.add(mesh(chamfered(0.42, 0.38, 0.2, 8, 0.035), hull, -0.1, -0.23, 0));
   laserTurret.add(mesh(box(0.74, 0.24, 0.46, 0.06), gunmetal, -0.12, 0.06, 0));
   for (const side of [-1, 1]) {
     // Raked armour cheeks with a red stripe, closing in toward the barrel.
@@ -1277,7 +1369,7 @@ export function buildCore(level = 0) {
 
   g.userData = { dish, laserTurret, laserMuzzle, laserCells, laserCellsB, laserCore, laserHalo, hull };
   upgradeCore(g, level);
-  return g;
+  return wornModel(g);
 }
 
 /** What each base research level adds to the building; past the list, every level still adds a stud and glow. */
@@ -1415,6 +1507,7 @@ export function upgradeCore(g, level = 0) {
     tier(10).add(beam);
   } else ud.beam = null;
 
+  wornModel(root);
   return tiers[Math.min(level, tiers.length - 1)] || null;
 }
 
@@ -1453,7 +1546,7 @@ export function buildHatchery() {
     g.add(root);
   }
   g.userData = { egg, plates, membrane };
-  return g;
+  return wornModel(g, 'chitin');
 }
 
 const ROCK_MATS = [MAT.rock, MAT.rockDark, MAT.rockLite];

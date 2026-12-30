@@ -9,7 +9,7 @@ import { carveMatch } from '../src/levels.js';
 import { Grid } from '../src/grid.js';
 import { SKIRMISH, CELL } from '../src/config.js';
 
-const seeds = [0, 1, 7, 99, 12345, 2026, 31337, 424242, 0x7fffffff, 0xffffffff, 555, 90210];
+const seeds = [0, 1, 7, 99, 12345, 2026, 31337, 424242, 0x7fffffff, 0xffffffff, 555, 90210, 1844960718];
 let maps = 0;
 const report = [];
 for (let hives = 1; hives <= SKIRMISH.maxHives; hives++) {

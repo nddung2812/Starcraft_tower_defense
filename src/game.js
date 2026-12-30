@@ -6,6 +6,10 @@ import { carveLevel, carveMatch, MAP_VERSION } from './levels.js';
 import { Marine, Zergling, Wall, Bunker, Scv, Core, Hive, Tracer, Shell, AirBomb, SupplyCrate } from './entities.js';
 import { buildRock, buildBoulder } from './models.js';
 import { buildTerrain, WATER_LEVEL } from './terrain.js';
+import { biomeFor } from './biomes.js';
+import { buildProps } from './props.js';
+import { bakeWorldLight, setWorldTime } from './worldlight.js';
+import { useBiome, loadBiome } from './scenery.js';
 import { sceneryBoulder, scenerySpire } from './scenery.js';
 import { Fx } from './fx.js';
 import { sfx } from './audio.js';
@@ -214,17 +218,26 @@ export class Game {
     if (this.zoneMesh) {
       this.scene.remove(this.zoneMesh);
       const materials = new Set();
-      this.zoneMesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); materials.add(o.material); } });
+      this.zoneMesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); materials.add(o.material); } });
       for (const material of materials) material.dispose();
       this.zoneMesh = null;
+      this.scene.remove(this.beyond);
+      this.beyond.children.forEach(o => { o.geometry.dispose(); o.material.dispose(); });
     }
 
+    // The environment: looks only, one per round, reproducible from the seed.
+    const mapLevel = this.matchMap ? 1 : this.level, biome = biomeFor(this.mapSeed, mapLevel);
+    this.biome = biome;
+    useBiome(biome);
+    if (!this.matchMap) loadBiome(biomeFor(this.mapSeed, mapLevel + 1));   // the next round's, ahead of time
+
     // mountains: one heightfield around the lanes
-    const terrain = buildTerrain(layout.depth, (this.mapSeed ^ ((this.matchMap ? 1 : this.level) * 2654435761)) >>> 0, layout.cols, layout.rows);
+    const terrain = buildTerrain(layout.depth, (this.mapSeed ^ ((this.matchMap ? 1 : this.level) * 2654435761)) >>> 0, layout.cols, layout.rows, biome);
     this.zoneMesh = terrain.mesh;
     this.heightAt = terrain.heightAt;
-    this.updateWater = terrain.update;
-    this.scene.add(this.zoneMesh);
+    this.updateWater = (t) => { terrain.update(t); setWorldTime(t); };
+    this.beyond = terrain.beyond;   // scenery past the map edge, outside the map's own mesh
+    this.scene.add(this.zoneMesh, this.beyond);
 
     const noise = (x, y, i) => (x * 92821 + y * 68917 + this.mapSeed + i * 17) >>> 0;
 
@@ -247,14 +260,36 @@ export class Game {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) solid.push([x + dx, y + dy]);
       const n = noise(x, y, i + 101);
       const rock = scenerySpire(n) || buildRock(n);
-      const s = 2.2 + (n % 9) / 8;
-      rock.scale.set(s, s * (1.3 + (n % 5) / 10), s);
+      const s = 1.35 + (n % 9) / 14;
+      rock.scale.set(s, s * (1.1 + (n % 5) / 12), s);
       rock.rotation.y = (n % 628) / 100;
       rock.position.set(x + 0.5, this.heightAt(x + 0.5, y + 0.5) - 0.6, y + 0.5);
       this.rockGroup.add(rock);
     });
+    const props = buildProps({ layout, terrain, biome, seed: (this.mapSeed ^ Math.imul(mapLevel, 0x9e3779b1)) >>> 0 });
+    this.zoneMesh.add(props.group);
+    solid.push(...props.solid);
+    this.lightMap = {
+      heightAt: terrain.heightAt, cols: layout.cols, rows: layout.rows, biome, peak: terrain.peak,
+      occluders: props.occluders.concat(this.rockGroup.children.filter(r => r.position.y > 0.3).map(r => ({ x: r.position.x, z: r.position.z, r: r.scale.x * 0.55, h: r.scale.y * 1.2 }))),
+      glows: biome.liquid.glow ? terrain.lakes.map(l => ({ x: l.x, z: l.z, r: l.radius * 0.85, color: biome.liquid.glow })) : []
+    };
+    this.relight();
     // The rest of the rock, and the lakes in it, are open to all-terrain vehicles (UNITS[kind].offroad).
     this.grid.setTerrain(terrain.heightAt, terrain.lakes, solid, WATER_LEVEL);
+  }
+
+  /** Bake this map's bounced light and mountain shadows for where the sun stands now. */
+  relight() {
+    const map = this.lightMap;
+    if (!map) return;
+    const hex = (v) => { const c = new THREE.Color(v); return [c.r, c.g, c.b]; };
+    const floor = hex(map.biome.bounce), rock = hex(map.biome.rock).map(v => v * 0.55);
+    const s = this.stage.sun.color;
+    bakeWorldLight({
+      ...map, sun: this.stage.sunOffset.clone().normalize(), sunColor: [s.r, s.g, s.b],
+      albedo: (x, z, h, out) => { const from = h < 0.15 ? floor : rock; out[0] = from[0]; out[1] = from[1]; out[2] = from[2]; }
+    });
   }
 
   /* ---------------- economy + building ---------------- */

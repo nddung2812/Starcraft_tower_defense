@@ -7,8 +7,7 @@ let checked = 0;
 const totals = {};
 for (let seed = 0; seed < 24; seed++) {
   for (const level of [1, 5, 6, 11, 16, 21, 26, 40, 100]) {
-    const raw = carveLevel(level, seed);
-    assert.equal(raw.mapVersion, MAP_VERSION);
+    const raw = carveLevel(level, seed, 4);     // version 5 adds arenas and islands on top: checked below
     // Turn the map so its main front attacks from the west, then measure as before.
     const side = raw.sides[0], n = raw.cols;
     const turn = ([x, y]) => side === 'west' ? [x, y] : side === 'east' ? [n - 1 - x, y] : side === 'north' ? [y, x] : [n - 1 - y, x];
@@ -81,6 +80,40 @@ for (const [level, seed, expected] of versionThree) {
   const hash = createHash('sha256').update(JSON.stringify({ open: m.open, boulders: m.boulders, peaks: m.peaks, paths: m.paths, focus: m.focus })).digest('hex');
   assert.equal(hash, expected, 'Version-3 terrain changed');
 }
+const versionFour = [
+  [1, 12345, '6ca5a744146dd193b74e24b2a5d35c18d38b7b3fe2035a991aa3642faba8df5b'],
+  [6, 0, '4a45c7c5cdccedac2b45dc5802bb9d405a04f88a68ac57eed5a0c21fdefdf96f'],
+  [26, 4294967295, 'c40531c0c6d5c97738252c9dc3054a2665022d3578c187812e087fd76018c95c']
+];
+for (const [level, seed, expected] of versionFour) {
+  const m = carveLevel(level, seed, 4);
+  const hash = createHash('sha256').update(JSON.stringify({ open: m.open, boulders: m.boulders, peaks: m.peaks, paths: m.paths, focus: m.focus })).digest('hex');
+  assert.equal(hash, expected, 'Version-4 terrain changed');
+}
+
+/* Version 5: rock islands that split a lane, arenas and pockets. Whatever they do, both ways round an
+ * island stay open at least two tiles wide, every hive still reaches the base, and seeds repeat. */
+let islands = 0, featured = 0, maps = 0;
+for (let seed = 0; seed < 24; seed++) for (const level of [1, 6, 11, 16, 21, 26, 40]) {
+  const m = carveLevel(level, seed), again = carveLevel(level, seed), old = carveLevel(level, seed, 4);
+  assert.equal(m.mapVersion, MAP_VERSION);
+  assert.deepEqual(m.open, again.open, 'The same seed carved two different maps');
+  assert.deepEqual([m.core, m.spawns, m.sides], [old.core, old.spawns, old.sides], 'Features must not move the base or a hive');
+  const grid = new Grid(); grid.load(m);
+  const open = new Set(m.open.map(([x, y]) => y * m.cols + x));
+  for (const s of m.spawns) assert.ok(grid.findPath(s.x, s.y, m.core.x, m.core.y)?.length, `Unreachable route at ${level}/${seed}`);
+  for (const i of m.islands) {
+    assert.ok(!open.has(Math.floor(i.y) * m.cols + Math.floor(i.x)), 'An island has no rock in the middle');
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let x = Math.floor(i.x), y = Math.floor(i.y), steps = 0, clear = 0;
+      while (!open.has(y * m.cols + x) && steps++ < 12) { x += dx; y += dy; }
+      while (open.has(y * m.cols + x) && clear < 4) { clear++; x += dx; y += dy; }
+      assert.ok(clear >= 2, `Only ${clear} clear tiles beside an island at ${level}/${seed}`);
+    }
+  }
+  islands += m.islands.length; featured += m.islands.length > 0; maps++;
+}
+assert.ok(featured > maps * 0.9, `Only ${featured} of ${maps} maps have an island`);
 for (const width of [2,3,4,6,7]) assert.ok(totals[width] > 0, `No ${width}-tile sections anywhere`);
 assert.throws(() => carveLevel(1, 0, 99), /Unsupported map version/);
-console.log(`PASS: ${checked} maps with 2/3/4/6/7-tile sections, broader majority, protected necks, connected routes and legacy terrain; widths:`, totals);
+console.log(`PASS: ${checked} maps with 2/3/4/6/7-tile sections, broader majority, protected necks, connected routes and legacy terrain; ${islands} split lanes in ${maps} version-5 maps; widths:`, totals);

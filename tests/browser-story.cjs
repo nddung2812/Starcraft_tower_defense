@@ -83,8 +83,9 @@ const layers = () => ['opening', 'touch', 'story', 'atmosphere'].every(k => wind
         reach: Math.max(...meshes.map(m => { m.geometry.computeBoundingSphere(); return m.geometry.boundingSphere.radius; })) < s.camera.far };
     });
     assert.deepEqual(sky.phases.map(p => p.id), ['afternoon', 'afternoon', 'dusk', 'dusk', 'night', 'night', 'dawn', 'dawn', 'afternoon']);
-    // Rounds 1-3 keep the lighting the game has always had.
-    assert.deepEqual([sky.phases[0].bg, sky.phases[0].fog, sky.phases[0].sun, sky.phases[0].power, sky.phases[0].sky], [0x0a0f16, 0x0a0f16, 0xffe0b4, 2.2, 0xa5c7e8]);
+    // Rounds 1-3 keep their sun; the haze is the environment's own colour, never the old black void.
+    assert.deepEqual([sky.phases[0].sun, sky.phases[0].power, sky.phases[0].sky], [0xffe0b4, 2.2, 0xa5c7e8]);
+    assert.ok(sky.phases.every(p => ((p.bg >> 16) + (p.bg >> 8 & 255) + (p.bg & 255)) > 24), 'The haze went black');
     assert.equal(new Set(sky.phases.slice(0, 8).filter((_, i) => i % 2 === 0).map(p => p.sun)).size, 4, 'Each phase needs its own light');
     assert.ok(sky.phases.every(p => p.bg === p.fog), 'Fog and sky must share the haze colour');
     assert.ok(sky.phases.every(p => p.power >= 1.8 && p.power <= 2.3), 'A phase is too dark or too bright to read units');
@@ -110,6 +111,6 @@ const layers = () => ['opening', 'touch', 'story', 'atmosphere'].every(k => wind
     assert.deepEqual(bareErrors, []);
 
     assert.deepEqual(errors, []);
-    console.log('PASS: evacuation totals, radio script, compact round messages, result line once, share text, four light phases with rounds 1-3 unchanged, camera-following backdrop, and a game that still runs with a layer missing');
+    console.log('PASS: evacuation totals, radio script, compact round messages, result line once, share text, four light phases in each environment haze, camera-following backdrop, and a game that still runs with a layer missing');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

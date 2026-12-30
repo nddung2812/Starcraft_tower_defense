@@ -363,14 +363,11 @@ export const MODEL_FILES = {
 
 /*
  * Scenery art (see assets/CREDITS.md). Optional, like MODEL_FILES: a missing file keeps the
- * built-in rock or painted texture. `tiles` is how many tiles one repeat of a texture covers.
+ * built-in rock. Ground textures are per environment: see src/biomes.js and `loadBiome()`.
  */
 export const SCENERY_FILES = {
   boulders: [1, 2, 3, 4].map((n) => `assets/models/rocks/boulder-${n}.glb`),
-  spires: [1, 2].map((n) => `assets/models/rocks/spire-${n}.glb`),
-  ground: { file: 'assets/textures/ground.jpg', tiles: 7 },
-  cliff: { file: 'assets/textures/cliff.jpg', tiles: 5 },
-  slope: { file: 'assets/textures/slope.jpg', tiles: 6 }
+  spires: [1, 2].map((n) => `assets/models/rocks/spire-${n}.glb`)
 };
 
 /* Units and bugs are drawn a bit larger than one tile so they read against the rock. */

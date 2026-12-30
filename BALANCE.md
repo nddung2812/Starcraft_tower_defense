@@ -318,6 +318,9 @@ A burrowing worm that ambushes instead of marching. Tuning is `MAW` in `src/conf
 
 ## Base side and attack fronts (Nov 15, 2026)
 
+Map version 5 (Dec 30, 2026) keeps everything below and adds rock islands that split a lane in two, open arenas, side pockets
+and wider bends. The base, hives and number of routes are those of version 4.
+
 Map version 4. The seed picks which side the main front attacks from, so the base is no longer
 always in the east, and harder rounds open more sides:
 

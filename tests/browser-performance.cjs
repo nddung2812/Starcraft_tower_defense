@@ -71,8 +71,10 @@ const assert = require('node:assert/strict');
     assert.ok(draws.eco.calls<draws.high.calls,JSON.stringify(draws));
     assert.ok(draws.eco.pixels===draws.high.pixels);assert.equal(draws.eco.shadows,false);
     console.log('One actual battlefield frame:',draws);
-    const resources=await page.evaluate(()=>{
+    const resources=await page.evaluate(async()=>{
       const s=game.stage;
+      // This round's ground textures arrive on their own time: count from when they are in.
+      const {loadBiome}=await import('/src/scenery.js');await loadBiome(game.biome);await new Promise(r=>setTimeout(r,50));window.__actualRender();
       const baseline=s.renderer.info.memory.textures;
       const cycles=[];
       for(let i=0;i<3;i++){
